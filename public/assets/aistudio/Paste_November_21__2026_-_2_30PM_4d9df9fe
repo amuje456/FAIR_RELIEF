@@ -1,0 +1,1427 @@
+# PROJECT: FAIRRELIEF
+## Intelligent & Equitable Disaster Resource Allocation Platform
+
+Act as a senior full-stack software engineer, product designer, UI/UX specialist, data analyst, and AI systems architect.
+
+Your task is to DESIGN AND BUILD a complete, modern, interactive, functional web application named FAIRRELIEF.
+
+Do not create merely a landing page, static dashboard, wireframe, or collection of disconnected UI screens.
+
+Build a working application with functional navigation, realistic data, interactive controls, dynamic calculations, meaningful visualizations, working forms, and a consistent application architecture.
+
+Prioritize functionality, visual excellence, logical consistency, and ease of demonstration.
+
+---
+
+# 1. PROJECT IDENTITY
+
+Product Name: FAIRRELIEF
+
+Product Category:
+AI-Assisted Disaster Response Intelligence & Equitable Resource Allocation Platform.
+
+Tagline:
+"Delivering the right resources to the right people at the right time."
+
+Mission:
+Help disaster-response coordinators make better, faster, more transparent, and more equitable decisions when distributing limited emergency resources among affected communities.
+
+The platform is a decision-support system for disaster relief operations.
+
+It must help users understand:
+- What is happening?
+- Which areas are affected?
+- What resources are needed?
+- Which areas need help most urgently?
+- Which communities are being underserved?
+- What resources are currently available?
+- How should limited resources be allocated?
+- What happens if a different allocation strategy is used?
+- Which needs remain unresolved after distribution?
+
+The system must prioritize urgency, transparency, fairness, and efficient resource utilization.
+
+---
+
+# 2. PROBLEM STATEMENT
+
+During disasters such as floods, earthquakes, cyclones, landslides, and other emergencies, affected communities frequently face shortages of essential resources including food, drinking water, medicines, shelter, and emergency supplies.
+
+Resource distribution becomes difficult due to:
+- Limited resource availability.
+- Unequal demand across affected regions.
+- Incomplete or fragmented information.
+- Rapidly changing emergency conditions.
+- Difficulty identifying underserved communities.
+- Delayed resource distribution.
+- Lack of transparent prioritization.
+- Unequal assistance between affected areas.
+
+A population-based distribution strategy alone may overlook smaller communities with critical needs.
+
+FAIRRELIEF aims to address these challenges through a data-driven decision-support platform that analyzes disaster severity, resource shortages, medical urgency, affected population, vulnerability, accessibility, previous assistance, and unmet demand.
+
+It identifies critical and underserved areas, calculates understandable priority scores, recommends equitable resource distribution, detects remaining relief gaps, and allows coordinators to simulate alternative strategies before making decisions.
+
+---
+
+# 3. TARGET USERS
+
+Design the application primarily for:
+
+1. Disaster Response Coordinators
+2. Relief Operations Managers
+3. NGO and Volunteer Coordinators
+4. Emergency Resource Managers
+5. Government Relief Administrators
+
+The application should be intuitive enough for a user who is not technically skilled.
+
+---
+
+# 4. TECHNICAL REQUIREMENTS
+
+Use the following technologies where supported by the environment:
+
+- React
+- TypeScript
+- Modern component-based architecture
+- Tailwind CSS or an equivalent clean styling system
+- Lucide icons
+- Responsive design
+- Reusable UI components
+- Interactive charts
+- Gemini AI integration for appropriate AI-assisted functions
+
+Use a maintainable structure with logically separated:
+- Pages
+- Components
+- Data
+- Types/interfaces
+- Utility functions
+- Calculation engines
+- AI services
+
+Do not place the entire application inside one enormous component.
+
+Do not overengineer.
+
+Avoid unnecessary microservices, complicated infrastructure, or excessive dependencies.
+
+If persistent backend/database integration is available and can be implemented reliably, use an appropriate solution such as Firebase.
+
+If backend integration is unavailable or not configured:
+- Build a fully functional frontend prototype.
+- Use centralized sample data.
+- Persist changes using localStorage.
+- Clearly separate the data layer from the UI so a real backend can be connected later.
+
+Never pretend a backend, database, external API, or live data connection exists if it has not actually been implemented.
+
+The application must run without requiring unavailable services.
+
+---
+
+# 5. VISUAL DESIGN SYSTEM
+
+Create an exceptionally polished, modern emergency operations intelligence interface.
+
+The design should feel like a professional disaster-response command center combined with a premium analytics SaaS platform.
+
+Avoid:
+- Generic student-project dashboards.
+- Excessive gradient backgrounds.
+- Huge empty spaces.
+- Overused glassmorphism.
+- Too many decorative cards.
+- Excessive rounded corners.
+- Randomly placed charts.
+- Emoji-based navigation.
+- Fake functionality.
+- Unnecessary animations.
+
+## Design Direction
+
+Use a refined dark interface.
+
+Primary background:
+Deep navy / midnight blue.
+
+Suggested palette:
+- Background: #0B1120
+- Sidebar: #0E1627
+- Surface: #151F32
+- Elevated surface: #1B2940
+- Border: #26364D
+- Primary accent: #38BDF8
+- Secondary accent: #818CF8
+- Critical: #EF4444
+- Warning: #F59E0B
+- Success: #22C55E
+- Text primary: #F1F5F9
+- Text secondary: #94A3B8
+
+Use these as guidance, not rigid limitations.
+
+Use a clear typography hierarchy, subtle borders, restrained shadows, meaningful spacing, professional icons, and readable charts.
+
+Status colors must remain consistent throughout the application.
+
+Critical situations must be visually prominent without making the entire UI aggressively red.
+
+The design should look like a real emergency-response software product.
+
+---
+
+# 6. APPLICATION LAYOUT
+
+Build a persistent application shell.
+
+## Left Sidebar
+
+Include:
+
+- FAIRRELIEF logo and branding.
+- Overview
+- Disaster Operations
+- Affected Areas
+- Relief Requests
+- Resource Inventory
+- Smart Allocation
+- Relief Gap Detector
+- What-If Simulator
+- Alternative Resources
+- Analytics & Reports
+- AI Situation Assistant
+- Settings
+
+At the bottom:
+- User profile placeholder.
+- Demo Mode indicator.
+- System status indicator.
+
+Sidebar must:
+- Support collapse/expand.
+- Highlight the active page.
+- Have functional navigation.
+- Work on smaller screens using a mobile drawer.
+
+## Top Navigation Bar
+
+Include:
+- Current page title.
+- Breadcrumbs where appropriate.
+- Global search.
+- Notifications.
+- Active disaster selector.
+- Demo Mode toggle or indicator.
+- Profile menu.
+
+Do not let the top navigation become overcrowded.
+
+---
+
+# 7. DASHBOARD — OPERATIONS OVERVIEW
+
+Create a professional operational dashboard.
+
+The dashboard should immediately communicate the current disaster-response situation.
+
+## KPI Cards
+
+Display:
+
+- Active Disasters
+- Total People Affected
+- Critical Areas
+- Pending Relief Requests
+- Resources Available
+- Resources Distributed
+
+Each card should contain:
+- Relevant value.
+- Clear label.
+- Context or change indicator where appropriate.
+- Small visual indicator or icon.
+
+These values must be calculated from the application's data.
+
+## Situation Overview
+
+Display:
+- Current active disaster.
+- Disaster type.
+- Location.
+- Severity.
+- Start date.
+- Overall status.
+
+## Priority Areas
+
+Display the highest-priority affected areas.
+
+Each row should show:
+- Area name.
+- Priority score.
+- Severity.
+- Population affected.
+- Most critical shortage.
+- Aid received.
+- Status.
+
+Clicking an area should open its detailed view.
+
+## Resource Status
+
+Visualize:
+- Available stock.
+- Allocated resources.
+- Delivered resources.
+- Remaining inventory.
+
+## Demand vs. Supply
+
+Create meaningful charts comparing demand and available resources by category.
+
+Categories may include:
+- Food.
+- Water.
+- Medicine.
+- Shelter.
+- Clothing.
+- Hygiene kits.
+- Rescue equipment.
+
+## Critical Alerts
+
+Display actionable alerts, such as:
+- Critical water shortage.
+- Medical supplies insufficient.
+- Area not receiving aid.
+- Request pending too long.
+- Supply-demand mismatch.
+- Critical request not fulfilled.
+
+Alerts must be generated from actual application data and logic.
+
+## Recent Activity
+
+Display recent system activity, such as:
+- New request submitted.
+- Resource allocated.
+- Delivery confirmed.
+- Area priority updated.
+- Inventory adjusted.
+
+---
+
+# 8. DISASTER OPERATIONS
+
+Create a complete disaster management module.
+
+Users should be able to:
+
+- View all disasters.
+- Create a disaster.
+- Edit disaster information.
+- View disaster details.
+- Activate or close a disaster.
+- Select an active disaster.
+
+Each disaster must include:
+
+- Disaster ID.
+- Name.
+- Disaster type.
+- Location.
+- Description.
+- Date/time.
+- Severity.
+- Status.
+- Affected population.
+- Number of affected areas.
+
+Disaster types:
+- Flood.
+- Earthquake.
+- Cyclone.
+- Landslide.
+- Fire.
+- Other.
+
+Provide:
+- List view.
+- Card view.
+- Search.
+- Filtering.
+- Sorting.
+
+Use realistic sample disasters, but make only one disaster the primary active scenario by default.
+
+---
+
+# 9. AFFECTED AREA MANAGEMENT
+
+Every disaster may contain multiple affected areas.
+
+Each area must have:
+
+- Unique ID.
+- Area name.
+- Parent disaster.
+- Geographic coordinates if available.
+- Population.
+- Affected population.
+- Severity.
+- Vulnerability indicator.
+- Accessibility indicator.
+- Isolation level.
+- Medical urgency.
+- Water shortage.
+- Food shortage.
+- Shelter shortage.
+- Other resource requirements.
+- Previous assistance received.
+- Last assistance time.
+- Total requests.
+- Total allocated resources.
+- Total delivered resources.
+- Remaining unmet needs.
+
+Users must be able to:
+- Add areas.
+- Edit areas.
+- View area details.
+- Search.
+- Filter by priority.
+- Filter by severity.
+- Filter by shortage.
+- Sort.
+
+Create an area details panel or page with:
+- Overview.
+- Priority analysis.
+- Resource requirements.
+- Assistance history.
+- Relief requests.
+- Allocation history.
+- Outstanding needs.
+
+---
+
+# 10. RELIEF REQUEST MANAGEMENT
+
+Create a functional relief-request system.
+
+Each request must contain:
+
+- Request ID.
+- Disaster ID.
+- Affected area ID.
+- Resource category.
+- Resource name.
+- Requested quantity.
+- Approved quantity.
+- Allocated quantity.
+- Delivered quantity.
+- Request date.
+- Urgency.
+- Description.
+- Request status.
+
+Statuses:
+
+- Pending
+- Under Review
+- Approved
+- Partially Allocated
+- Allocated
+- In Transit
+- Delivered
+- Rejected
+
+Users must be able to:
+
+- Create requests.
+- Edit pending requests.
+- Review requests.
+- Approve requests.
+- Reject requests.
+- Allocate resources.
+- Mark resources as dispatched.
+- Confirm delivery.
+- Filter requests.
+- Search.
+- Sort.
+
+Provide a useful form with validation.
+
+The request status must be consistent with actual actions.
+
+For example, a request must not be marked Delivered if no delivery has been recorded.
+
+When a delivery is confirmed, update the corresponding resource and request data appropriately.
+
+Avoid double-counting resources.
+
+---
+
+# 11. RESOURCE INVENTORY
+
+Create a complete inventory management module.
+
+Track:
+
+- Resource ID.
+- Resource name.
+- Category.
+- Quantity available.
+- Quantity reserved.
+- Quantity allocated.
+- Unit.
+- Warehouse or storage location.
+- Last updated.
+- Expiry date where applicable.
+- Resource condition.
+- Status.
+
+Categories:
+
+- Food
+- Water
+- Medical
+- Shelter
+- Clothing
+- Hygiene
+- Rescue
+- Other
+
+Users must be able to:
+
+- Add resources.
+- Edit resources.
+- Add stock.
+- Remove stock with confirmation.
+- Search.
+- Filter by category.
+- Filter by availability.
+- View stock details.
+- Identify low-stock resources.
+
+Inventory must be centralized.
+
+If stock changes, every relevant module must reflect the updated quantity.
+
+Never allow inventory to become negative.
+
+---
+
+# 12. SMART ALLOCATION CENTER — CORE FEATURE
+
+This is one of the most important modules.
+
+Build an intelligent resource allocation center that analyzes affected areas and their requirements.
+
+The allocation system must use actual calculations rather than static recommendations.
+
+## Allocation Workflow
+
+1. Select a disaster.
+2. Load all affected areas.
+3. Load all pending or unmet relief requests.
+4. Load available resource inventory.
+5. Analyze shortages.
+6. Calculate area priority.
+7. Generate recommended allocations.
+8. Display allocation explanations.
+9. Allow manual adjustments.
+10. Allow coordinator review.
+11. Confirm allocation.
+12. Update relevant data.
+
+## Priority Score
+
+Calculate an explainable priority score from 0 to 100.
+
+Use the following initial weighting:
+
+- Disaster severity: 20%
+- Resource shortage: 25%
+- Medical urgency: 20%
+- Population impact: 15%
+- Vulnerability: 10%
+- Isolation/access difficulty: 5%
+- Time since last assistance: 5%
+
+Total: 100%.
+
+Each factor must be normalized to a score between 0 and 100 before calculating the final score.
+
+Formula:
+
+Priority Score =
+(Severity × 0.20) +
+(Shortage × 0.25) +
+(Medical Urgency × 0.20) +
+(Population Impact × 0.15) +
+(Vulnerability × 0.10) +
+(Accessibility Difficulty × 0.05) +
+(Assistance Delay × 0.05)
+
+Provide the individual factor scores in the interface so the user can understand why an area received its priority.
+
+## Priority Categories
+
+- 80–100: Critical
+- 60–79: High
+- 40–59: Moderate
+- 0–39: Low
+
+These are prototype thresholds and must be configurable or clearly identified as illustrative.
+
+## Allocation Logic
+
+Develop a deterministic, explainable allocation algorithm.
+
+The algorithm should:
+
+- Consider available stock.
+- Consider unmet demand.
+- Prioritize critical needs.
+- Respect resource categories.
+- Avoid allocating more than available stock.
+- Avoid allocating more than an area's unmet need.
+- Avoid duplicate allocation.
+- Consider fairness.
+- Consider previous aid received.
+- Consider vulnerable areas.
+- Consider medical urgency.
+- Ensure smaller critical areas are not automatically overshadowed by larger populations.
+
+Provide an allocation recommendation for each relevant area.
+
+The interface should show:
+
+- Resource.
+- Requested quantity.
+- Unmet quantity.
+- Available inventory.
+- Recommended quantity.
+- Priority score.
+- Reason for recommendation.
+
+The user must be able to:
+- Adjust quantities.
+- Exclude an area.
+- Recalculate.
+- Reset.
+- Review recommendations.
+- Confirm allocation.
+
+Allocation must not automatically be confirmed.
+
+## Explainable Recommendations
+
+Each recommendation must include a concise reason.
+
+Example:
+
+"Zone Delta has been prioritized because it has a severe water shortage, high medical urgency, limited accessibility, and has received less assistance than other affected areas."
+
+The explanation must be derived from the area's actual data.
+
+Do not generate generic explanations unrelated to calculated values.
+
+---
+
+# 13. EQUITY-BASED ALLOCATION ENGINE
+
+Implement a strategy comparison system.
+
+Strategies:
+
+## Strategy A: Equal Distribution
+
+Distribute available resources equally across eligible affected areas, while respecting demand and stock constraints.
+
+## Strategy B: Population-Based
+
+Allocate according to affected population proportions, while respecting demand and stock constraints.
+
+## Strategy C: Urgency-Based
+
+Allocate according to calculated priority scores.
+
+## Strategy D: FAIRRELIEF Equity Strategy
+
+Use a combined approach that considers:
+
+- Priority score.
+- Unmet demand.
+- Critical urgency.
+- Vulnerability.
+- Previous aid received.
+- Minimum coverage fairness.
+- Resource availability.
+
+The equity strategy must attempt to prevent one area from receiving disproportionately high coverage while other areas remain critically underserved.
+
+Explain how each strategy works.
+
+Show a comparison table and visualizations.
+
+Do not label an allocation "fair" simply because it uses a formula.
+
+Show measurable fairness indicators such as:
+
+- Area-level coverage.
+- Lowest area coverage.
+- Coverage variance.
+- Critical unmet demand.
+- Total demand fulfilled.
+- Number of areas receiving resources.
+
+The system must clearly distinguish fairness from maximum total quantity distributed.
+
+---
+
+# 14. RELIEF GAP & NEGLECT DETECTOR — SIGNATURE FEATURE
+
+Build a dedicated module for identifying underserved affected communities.
+
+The system should continuously evaluate:
+
+- Total demand.
+- Total allocated resources.
+- Total delivered resources.
+- Remaining unmet demand.
+- Critical unmet demand.
+- Percentage of demand fulfilled.
+- Request age.
+- Time since last aid.
+- Severity.
+- Area priority.
+- Resource availability.
+
+## Gap Calculation
+
+For each area and resource:
+
+Unmet Quantity = Max(0, Required Quantity − Delivered Quantity)
+
+Coverage Percentage =
+Delivered Quantity / Required Quantity × 100
+
+Avoid division-by-zero errors.
+
+## Detection Conditions
+
+Flag areas when:
+
+- Critical needs remain unfulfilled.
+- A significant percentage of demand remains unmet.
+- A request has been pending beyond a configurable threshold.
+- An area has received no aid.
+- An area has not received aid recently.
+- Its priority is high but its allocation is low.
+- Shortages are increasing.
+
+## Gap Severity
+
+Classify detected gaps:
+
+- Critical
+- High
+- Moderate
+- Low
+
+## UI
+
+Create a dedicated Relief Gap Detector page.
+
+Display:
+
+- Critical gap count.
+- Total unmet demand.
+- Critical unmet resources.
+- Most underserved areas.
+- Oldest pending requests.
+- Areas with the least coverage.
+
+Provide an underserved-area ranking.
+
+Each detected issue should show:
+
+- Area.
+- Resource.
+- Requested.
+- Delivered.
+- Remaining gap.
+- Coverage percentage.
+- Priority score.
+- Last assistance time.
+- Reason for alert.
+
+Allow the user to open the affected area and take appropriate action.
+
+Alerts must be generated using application data and rules.
+
+---
+
+# 15. WHAT-IF IMPACT SIMULATOR
+
+Build a genuinely interactive resource-allocation simulator.
+
+The simulator must allow users to test allocation strategies without modifying the actual operational dataset.
+
+## Controls
+
+Allow users to:
+
+- Select disaster.
+- Select allocation strategy.
+- Adjust food stock.
+- Adjust water stock.
+- Adjust medical stock.
+- Adjust shelter stock.
+- Adjust other resources.
+- Change strategy settings where appropriate.
+
+Use sliders, numeric controls, and reset buttons.
+
+## Strategies
+
+Compare:
+
+- Equal Distribution.
+- Population-Based.
+- Urgency-Based.
+- FAIRRELIEF Equity-Based.
+
+## Results
+
+Display:
+
+- Total resources available.
+- Total resources allocated.
+- Total people assisted, where estimation is supported.
+- Demand fulfillment.
+- Critical demand fulfillment.
+- Number of areas covered.
+- Remaining shortages.
+- Lowest area-level coverage.
+- Area-by-area results.
+
+Create clear visual comparisons.
+
+## Scenario Comparison
+
+Allow users to compare strategies side-by-side.
+
+Example:
+
+| Metric | Equal | Population | Urgency | FAIRRELIEF |
+| Total Demand Fulfilled | | | | |
+| Critical Demand Fulfilled | | | | |
+| Areas Covered | | | | |
+| Lowest Coverage | | | | |
+| Remaining Critical Gap | | | | |
+
+The results must be calculated dynamically.
+
+Changing resource availability must immediately update the simulation.
+
+The simulator must not change the actual inventory or requests unless the user explicitly confirms an operational action outside the simulator.
+
+Provide:
+
+- Reset Scenario.
+- Restore Defaults.
+- Compare Strategies.
+- Save Scenario locally if possible.
+
+---
+
+# 16. ALTERNATIVE RESOURCE FINDER
+
+Create an alternative-resource recommendation module.
+
+When the requested resource is unavailable or insufficient, suggest predefined approved alternatives.
+
+Example mappings:
+
+- Bottled water → Emergency water tanker, approved potable water supply.
+- Blankets → Thermal emergency sheets.
+- Emergency food packets → Approved emergency meal kits.
+- Temporary shelter material → Approved alternative shelter kits.
+
+Store these mappings in a controlled data structure.
+
+Each alternative must include:
+
+- Requested resource.
+- Alternative resource.
+- Reason.
+- Availability.
+- Quantity potentially available.
+- Compatibility level.
+- Approval requirement.
+
+Do not suggest arbitrary substitutes.
+
+Do not make medical or safety-critical substitution decisions using generative AI alone.
+
+The module must allow users to review alternatives and accept or reject a suggestion.
+
+If the alternative is not available, clearly say so.
+
+---
+
+# 17. AI SITUATION ANALYZER
+
+Integrate Gemini AI for meaningful assistance.
+
+AI capabilities should include:
+
+## Report Analysis
+
+Allow a user to enter or paste a disaster situation report.
+
+AI should extract, when possible:
+
+- Disaster type.
+- Location.
+- Severity indicators.
+- Estimated affected population.
+- Resource shortages.
+- Medical concerns.
+- Accessibility issues.
+- Urgent needs.
+- Suggested follow-up actions.
+
+## Situation Summary
+
+Generate concise operational summaries based on application data.
+
+## Emerging Concerns
+
+Identify potential concerns from supplied reports and existing application data.
+
+## Allocation Explanation
+
+Explain why a particular area or resource was prioritized using the actual calculated values.
+
+## Natural Language Queries
+
+Allow questions such as:
+
+- Which areas have the most critical water shortages?
+- Which communities have received the least assistance?
+- What resources are running low?
+- Which requests have been pending the longest?
+- What are the three most urgent areas?
+- What happens if medical kits are increased by 100?
+
+AI must only use available application data and provided information.
+
+If data is missing, clearly indicate it.
+
+Do not invent live disaster information.
+
+AI must not independently authorize allocations or issue emergency instructions.
+
+AI-generated outputs must be visibly labeled as AI-assisted and require human verification.
+
+If API configuration is missing:
+- Show an informative setup state.
+- Do not pretend AI analysis has occurred.
+- Keep all non-AI application functionality operational.
+
+---
+
+# 18. MAP & GEOGRAPHIC VISUALIZATION
+
+If reliable mapping functionality is available, create an interactive disaster map.
+
+Show:
+- Disaster locations.
+- Affected areas.
+- Severity.
+- Priority.
+- Relief distribution locations.
+- Warehouses.
+- Resource centers.
+
+Use different marker colors for priority categories.
+
+Selecting a marker should display area information.
+
+Provide a list-based fallback view if maps cannot be implemented reliably.
+
+Do not fabricate live road conditions or real-time geographic data.
+
+Use fictional demonstration coordinates for demo scenarios and label them appropriately.
+
+---
+
+# 19. ANALYTICS & REPORTS
+
+Build an analytics page with useful insights.
+
+Include:
+
+- Resource demand by category.
+- Resource availability.
+- Allocation vs. delivery.
+- Demand fulfillment rate.
+- Unmet demand.
+- Area-level coverage.
+- Critical requests.
+- Distribution by priority.
+- Inventory utilization.
+- Allocation strategy comparison.
+- Historical activity, where data exists.
+
+Allow date or disaster filtering where appropriate.
+
+Provide export functionality for relevant data, preferably CSV.
+
+Ensure charts are interactive, readable, and based on the actual shared dataset.
+
+---
+
+# 20. DEMO MODE — PRESENTATION READY
+
+This is extremely important.
+
+Create a fully populated Demo Mode that works immediately after application launch.
+
+Use a fictional disaster scenario:
+
+"Operation Monsoon Shield — Flood Emergency"
+
+Create approximately 6–8 affected areas with realistic but fictional data.
+
+Each area should have different:
+
+- Population.
+- Affected population.
+- Severity.
+- Water shortage.
+- Food shortage.
+- Medical requirements.
+- Shelter needs.
+- Accessibility.
+- Vulnerability.
+- Previous assistance.
+- Last aid received.
+- Pending requests.
+- Delivered resources.
+
+Create realistic inventory containing:
+
+- Food packets.
+- Drinking water.
+- Medical kits.
+- Blankets.
+- Shelter kits.
+- Hygiene kits.
+
+Make resource supply intentionally insufficient so the allocation engine, fairness system, and relief gap detector have meaningful problems to solve.
+
+Include:
+- Critical areas.
+- High-priority areas.
+- Moderate-priority areas.
+- At least one underserved area.
+- At least one area with a critical medical need.
+- At least one area with limited accessibility.
+- At least one area that has received significant assistance.
+- Multiple pending requests.
+- Partial deliveries.
+- Some fulfilled requests.
+
+The demo data must be consistent.
+
+For example:
+- Delivered quantities cannot exceed allocated quantities.
+- Allocated quantities cannot exceed available stock.
+- Request quantities cannot be negative.
+- Area totals must match the relevant requests.
+- Inventory calculations must be consistent.
+
+## Demo Mode Controls
+
+Provide:
+
+- Enable Demo Mode.
+- Reset Demo Data.
+- Restore Initial Scenario.
+- Clearly identify demo data as fictional.
+
+Demo Mode must allow the user to interact with the application.
+
+All major modules must operate on the demo dataset.
+
+---
+
+# 21. DATA CONSISTENCY & CENTRALIZED STATE
+
+This requirement is critical.
+
+All modules must use the same centralized data source or data-management layer.
+
+The following entities must be related correctly:
+
+- Disasters.
+- Affected Areas.
+- Relief Requests.
+- Resources.
+- Resource Locations.
+- Allocations.
+- Deliveries.
+- Activity Logs.
+
+When a user performs an action:
+
+- Update the underlying data.
+- Update dependent calculations.
+- Update dashboard metrics.
+- Update affected charts.
+- Update relevant request statuses.
+- Update inventory.
+- Update relief-gap analysis.
+- Update allocation results where appropriate.
+
+Do not create separate hardcoded datasets for each page.
+
+Use a consistent data model.
+
+Avoid double-counting allocated and delivered resources.
+
+Clearly distinguish:
+
+- Available.
+- Reserved.
+- Allocated.
+- Dispatched.
+- Delivered.
+
+Use appropriate confirmation dialogs for actions that affect stock or operational data.
+
+---
+
+# 22. ACTIVITY LOG
+
+Create an activity log.
+
+Record important actions such as:
+
+- Disaster created.
+- Area added.
+- Request submitted.
+- Request approved.
+- Resource allocated.
+- Resource dispatched.
+- Delivery confirmed.
+- Inventory updated.
+- Allocation confirmed.
+
+Display:
+
+- Action.
+- Time.
+- Associated area.
+- Associated disaster.
+- Relevant resource.
+- Description.
+
+If a real user authentication system is unavailable, use a demo coordinator identity.
+
+Do not falsely claim authenticated identity verification.
+
+---
+
+# 23. FUNCTIONALITY REQUIREMENTS
+
+Every visible interactive element must work.
+
+Ensure that:
+
+- Navigation works.
+- Forms work.
+- Search works.
+- Filters work.
+- Sorting works.
+- Buttons have real actions.
+- Dropdowns work.
+- Modal dialogs work.
+- Tabs work.
+- Charts reflect actual data.
+- Sliders affect calculations.
+- Reset buttons work.
+- Confirmations work.
+- Export works when provided.
+- Data persists when appropriate.
+- Empty states are handled.
+- Errors are handled.
+
+Do not create decorative buttons that do nothing.
+
+If a feature cannot be implemented, do not present it as fully functional.
+
+---
+
+# 24. RESPONSIVE DESIGN
+
+The application must work on:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+Desktop:
+- Full sidebar.
+- Multi-column analytics.
+- Operational overview.
+
+Tablet:
+- Collapsible sidebar.
+- Responsive card grids.
+
+Mobile:
+- Navigation drawer.
+- Single-column layout.
+- Readable tables or card-based alternatives.
+- Touch-friendly controls.
+- No horizontal overflow.
+
+The desktop experience is the primary priority, but mobile must remain usable.
+
+---
+
+# 25. UX DETAILS
+
+Use:
+
+- Toast notifications.
+- Confirmation dialogs.
+- Loading states.
+- Empty states.
+- Error states.
+- Skeleton loaders where appropriate.
+- Clear status badges.
+- Helpful tooltips.
+- Search.
+- Filters.
+- Pagination or sensible table limits.
+- Form validation.
+
+Avoid displaying technical error messages directly to end users.
+
+Use concise and understandable terminology.
+
+---
+
+# 26. SAFETY, ETHICS & HUMAN OVERSIGHT
+
+FAIRRELIEF is a decision-support prototype, not a replacement for emergency professionals.
+
+Allocation recommendations must be reviewable.
+
+The system must not autonomously make real-world emergency decisions.
+
+The scoring system is illustrative and has not been validated for operational disaster response.
+
+Do not use sensitive personal data in demo scenarios.
+
+Do not discriminate based on protected characteristics.
+
+Vulnerability indicators must be used strictly to support relief needs, accessibility, and humanitarian prioritization.
+
+Clearly communicate that operational deployment would require:
+- Verified data.
+- Field validation.
+- Security.
+- Expert review.
+- Testing.
+- Appropriate emergency-response coordination.
+
+---
+
+# 27. SETTINGS
+
+Create a settings page with practical controls.
+
+Include:
+
+- Appearance preferences.
+- Demo Mode controls.
+- Priority threshold settings if supported.
+- Allocation strategy settings.
+- Alert preferences.
+- Data reset options.
+
+Ensure reset actions have confirmation.
+
+---
+
+# 28. SAMPLE DATA QUALITY
+
+The sample dataset must be believable and logically consistent.
+
+Use fictional locations and data.
+
+Avoid random values that change on every render.
+
+Data should be stable across application sessions unless explicitly reset.
+
+The application must show enough data to make:
+- Charts meaningful.
+- Rankings useful.
+- Allocation calculations interesting.
+- Relief gaps visible.
+- Strategy comparisons meaningful.
+
+Avoid overly simplistic sample data where every area has identical needs.
+
+---
+
+# 29. CODE QUALITY
+
+Use:
+
+- Strong TypeScript types.
+- Reusable components.
+- Consistent naming.
+- Logical separation of concerns.
+- Centralized calculations.
+- Reusable utility functions.
+- Maintainable data models.
+- Clean error handling.
+
+Keep allocation calculations outside UI components.
+
+Keep AI integration outside UI components.
+
+Avoid:
+- Excessive code duplication.
+- Unnecessary dependencies.
+- Giant components.
+- Hardcoded results.
+- Unexplained magic numbers.
+- Broken imports.
+- Placeholder screens.
+
+Document important calculations with concise comments.
+
+---
+
+# 30. BUILD PRIORITIES
+
+Prioritize implementation in this order:
+
+## Priority 1 — Application Foundation
+- App shell.
+- Navigation.
+- Design system.
+- Centralized data.
+- Dashboard.
+- Demo Mode.
+
+## Priority 2 — Core Operations
+- Disaster management.
+- Affected area management.
+- Relief requests.
+- Resource inventory.
+
+## Priority 3 — Intelligence
+- Priority calculation.
+- Smart allocation.
+- Equity strategy.
+- Relief Gap Detector.
+
+## Priority 4 — Advanced Features
+- What-If Simulator.
+- Alternative Resource Finder.
+- AI Situation Analyzer.
+- Map.
+- Analytics.
+
+## Priority 5 — Quality
+- Responsive behavior.
+- Validation.
+- Error handling.
+- Functional controls.
+- Data consistency.
+- Testing.
+
+Do not sacrifice the core functional modules to make secondary features look impressive.
+
+If time or implementation constraints exist, implement the core features completely before adding advanced features.
+
+---
+
+# 31. ACCEPTANCE CRITERIA
+
+The application is not considered complete merely because it renders.
+
+Before finishing, verify the following:
+
+1. The app loads successfully.
+2. Navigation works.
+3. Dashboard metrics use actual application data.
+4. Disaster creation/editing works.
+5. Affected-area creation/editing works.
+6. Relief requests can be created and updated.
+7. Inventory can be modified.
+8. Inventory cannot become negative.
+9. Priority scores are calculated dynamically.
+10. Priority explanations reflect actual data.
+11. Allocation respects available stock.
+12. Allocation respects unmet demand.
+13. Duplicate allocation is prevented.
+14. Equity strategy produces actual calculations.
+15. Relief Gap Detector detects meaningful gaps.
+16. What-If Simulator works independently of operational data.
+17. Alternative Resource Finder uses predefined mappings.
+18. Demo Mode works.
+19. Reset Demo restores the original dataset.
+20. Search and filters work.
+21. Analytics are connected to application data.
+22. Data persistence works if implemented.
+23. Forms validate inputs.
+24. Important actions provide feedback.
+25. No major buttons are nonfunctional.
+26. The app is responsive.
+27. There are no major runtime errors.
+28. No fake live data is presented as real information.
+
+Fix errors discovered during validation.
+
+---
+
+# 32. FINAL INSTRUCTION
+
+Now build FAIRRELIEF.
+
+Do not respond with merely a plan, explanation, design proposal, or code snippets.
+
+Implement the application directly in the available app-building environment.
+
+First establish the application foundation and centralized data architecture, then build the modules according to the priorities above.
+
+Make sensible decisions without repeatedly asking me for clarification.
+
+Deliver the best possible result while keeping the application technically realistic, maintainable, visually polished, and appropriate for a second-year engineering college project.
+
+The final product should feel like a professional disaster-response intelligence platform that can be confidently demonstrated to faculty and explained by its developers.
+
+Remember:
+
+FAIRRELIEF is not just a dashboard.
+
+It is a decision-support platform designed to answer one critical question:
+
+"When resources are limited and everyone needs help, how do we ensure the right resources reach the right communities at the right time—without leaving the most vulnerable behind?"

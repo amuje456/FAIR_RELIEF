@@ -1,0 +1,6 @@
+{
+  "name": "FAIRRELIEF",
+  "description": "Intelligent & Equitable Disaster Resource Allocation Platform — delivering the right emergency resources to the right people at the right time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
