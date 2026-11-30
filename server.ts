@@ -26,6 +26,15 @@ function getGenAIClient(): GoogleGenAI | null {
   });
 }
 
+function parseModelJson<T = Record<string, unknown>>(text: string | undefined): T {
+  const trimmed = (text ?? '{}').trim();
+  const unwrapped = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(unwrapped || '{}') as T;
+}
+
 function handleAiError(res: express.Response, err: unknown) {
   const message = err instanceof Error ? err.message : 'Unexpected Gemini API error.';
   let status = 500;
@@ -124,8 +133,7 @@ async function startServer() {
         },
       });
 
-      const raw = (response.text ?? '{}').trim();
-      const parsed = JSON.parse(raw);
+      const parsed = parseModelJson(response.text);
       res.json({ analysis: parsed, model: MODEL_ID });
     } catch (err) {
       handleAiError(res, err);
@@ -173,7 +181,7 @@ async function startServer() {
         },
       });
 
-      const parsed = JSON.parse((response.text ?? '{}').trim());
+      const parsed = parseModelJson(response.text);
       res.json({ summary: parsed, model: MODEL_ID });
     } catch (err) {
       handleAiError(res, err);

@@ -1,7 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Edit2, Plus, Search } from 'lucide-react';
 import { useFairRelief } from '../context/FairReliefContext';
-import { getAreaRequestSummary, hoursBetween } from '../engine/calculations';
+import {
+  computePopulationDensityPerSqKm,
+  getAreaRequestSummary,
+  hoursBetween,
+} from '../engine/calculations';
 import { DEMO_REFERENCE_TIME } from '../data/demoData';
 import type { AffectedArea, SeverityLevel } from '../types/fairrelief';
 import { EmptyState, Modal, SectionHeader, StatusLabel } from '../components/ui/Primitives';
@@ -20,12 +24,20 @@ export const AffectedAreasPage: React.FC = () => {
     createArea,
     updateArea,
     setCurrentPage,
+    settings,
+    globalSearch,
+    pushToast,
+    can,
   } = useFairRelief();
+
+  const canManageAreas = can('manage_areas');
 
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [severityFilter, setSeverityFilter] = useState('All');
   const [shortageFilter, setShortageFilter] = useState('All');
+  const [coverageFilter, setCoverageFilter] = useState<'All' | 'Critical' | 'Partial' | 'Covered'>('All');
+  const [assistanceFilter, setAssistanceFilter] = useState<'All' | 'ZeroAid' | 'Delayed' | 'Assisted'>('All');
   const [sortBy, setSortBy] = useState<'priority' | 'affected' | 'coverage'>('priority');
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -37,6 +49,7 @@ export const AffectedAreasPage: React.FC = () => {
   const [sectorCode, setSectorCode] = useState('');
   const [population, setPopulation] = useState(10000);
   const [affectedPopulation, setAffectedPopulation] = useState(4000);
+  const [areaSqKm, setAreaSqKm] = useState(5);
   const [severity, setSeverity] = useState<SeverityLevel>('High');
   const [severityScore, setSeverityScore] = useState(75);
   const [vulnerabilityScore, setVulnerabilityScore] = useState(65);
@@ -46,14 +59,26 @@ export const AffectedAreasPage: React.FC = () => {
   const [waterShortage, setWaterShortage] = useState(70);
   const [foodShortage, setFoodShortage] = useState(60);
   const [shelterShortage, setShelterShortage] = useState(50);
+  const [gridX, setGridX] = useState(45);
+  const [gridY, setGridY] = useState(45);
   const [notes, setNotes] = useState('');
 
   const openCreateModal = () => {
+    if (!activeDisasterId) {
+      pushToast({
+        type: 'warning',
+        title: 'No Active Disaster Selected',
+        description: 'Register or activate a disaster operation before adding affected areas.',
+      });
+      setCurrentPage('disasters');
+      return;
+    }
     setEditingArea(null);
     setName('');
     setSectorCode(`SEC-${activeDisasterAreas.length + 1}`);
     setPopulation(12000);
     setAffectedPopulation(4500);
+    setAreaSqKm(5.5);
     setSeverity('High');
     setSeverityScore(75);
     setVulnerabilityScore(65);
@@ -63,6 +88,8 @@ export const AffectedAreasPage: React.FC = () => {
     setWaterShortage(70);
     setFoodShortage(60);
     setShelterShortage(50);
+    setGridX(30 + ((activeDisasterAreas.length * 13) % 55));
+    setGridY(25 + ((activeDisasterAreas.length * 17) % 55));
     setNotes('');
     setFormError('');
     setModalOpen(true);
@@ -74,6 +101,7 @@ export const AffectedAreasPage: React.FC = () => {
     setSectorCode(a.sectorCode);
     setPopulation(a.population);
     setAffectedPopulation(a.affectedPopulation);
+    setAreaSqKm(a.areaSqKm ?? 5);
     setSeverity(a.severity);
     setSeverityScore(a.severityScore);
     setVulnerabilityScore(a.vulnerabilityScore);
@@ -83,6 +111,8 @@ export const AffectedAreasPage: React.FC = () => {
     setWaterShortage(a.waterShortage);
     setFoodShortage(a.foodShortage);
     setShelterShortage(a.shelterShortage);
+    setGridX(a.coordinates.x);
+    setGridY(a.coordinates.y);
     setNotes(a.notes);
     setFormError('');
     setModalOpen(true);
@@ -98,19 +128,27 @@ export const AffectedAreasPage: React.FC = () => {
       setFormError('Affected population must be between 0 and total population.');
       return;
     }
+    if (!Number.isFinite(areaSqKm) || areaSqKm <= 0) {
+      setFormError('Footprint area (km²) must be greater than zero.');
+      return;
+    }
+
+    const clampedX = Math.max(5, Math.min(95, Math.round(Number.isFinite(gridX) ? gridX : 50)));
+    const clampedY = Math.max(5, Math.min(95, Math.round(Number.isFinite(gridY) ? gridY : 50)));
 
     const payload = {
       disasterId: activeDisasterId,
       name: name.trim(),
       sectorCode: sectorCode.trim() || 'SEC-NEW',
-      coordinates: editingArea?.coordinates ?? {
-        lat: 19.05,
-        lng: 74.82,
-        x: 35 + ((activeDisasterAreas.length * 13) % 45),
-        y: 25 + ((activeDisasterAreas.length * 17) % 55),
+      coordinates: {
+        lat: editingArea?.coordinates.lat ?? Number((18.5 + clampedY * 0.015).toFixed(2)),
+        lng: editingArea?.coordinates.lng ?? Number((74.2 + clampedX * 0.015).toFixed(2)),
+        x: clampedX,
+        y: clampedY,
       },
       population: Number(population),
       affectedPopulation: Number(affectedPopulation),
+      areaSqKm: Number(areaSqKm),
       severity,
       severityScore: Number(severityScore),
       vulnerabilityScore: Number(vulnerabilityScore),
@@ -144,15 +182,21 @@ export const AffectedAreasPage: React.FC = () => {
   );
 
   const filteredAreas = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const localQ = search.trim().toLowerCase();
+    const globalQ = globalSearch.trim().toLowerCase();
     return activeDisasterAreas
       .map((area) => {
         const prio = areaPriorities.get(area.id);
         const summary = getAreaRequestSummary(area.id, activeDisasterRequests);
         return { area, prio, summary };
       })
-      .filter(({ area, prio }) => {
-        if (q && !area.name.toLowerCase().includes(q) && !area.sectorCode.toLowerCase().includes(q)) {
+      .filter(({ area, prio, summary }) => {
+        const matchesQuery = (term: string) =>
+          !term ||
+          area.name.toLowerCase().includes(term) ||
+          area.sectorCode.toLowerCase().includes(term) ||
+          area.id.toLowerCase().includes(term);
+        if (!matchesQuery(localQ) || !matchesQuery(globalQ)) {
           return false;
         }
         if (priorityFilter !== 'All' && prio?.category !== priorityFilter) return false;
@@ -161,6 +205,23 @@ export const AffectedAreasPage: React.FC = () => {
         if (shortageFilter === 'Food' && area.foodShortage < 70) return false;
         if (shortageFilter === 'Medical' && area.medicalUrgency < 70) return false;
         if (shortageFilter === 'Shelter' && area.shelterShortage < 70) return false;
+
+        if (coverageFilter === 'Critical' && summary.coveragePct >= 35) return false;
+        if (coverageFilter === 'Partial' && (summary.coveragePct < 35 || summary.coveragePct >= 80)) {
+          return false;
+        }
+        if (coverageFilter === 'Covered' && summary.coveragePct < 80) return false;
+
+        const hoursSinceAid = hoursBetween(area.lastAssistanceAt, DEMO_REFERENCE_TIME);
+        if (assistanceFilter === 'ZeroAid' && summary.totalDelivered > 0) return false;
+        if (
+          assistanceFilter === 'Delayed' &&
+          (hoursSinceAid === null || hoursSinceAid < settings.neglectAlertHoursThreshold)
+        ) {
+          return false;
+        }
+        if (assistanceFilter === 'Assisted' && summary.totalDelivered === 0) return false;
+
         return true;
       })
       .sort((a, b) => {
@@ -173,9 +234,13 @@ export const AffectedAreasPage: React.FC = () => {
     activeDisasterRequests,
     areaPriorities,
     search,
+    globalSearch,
     priorityFilter,
     severityFilter,
     shortageFilter,
+    coverageFilter,
+    assistanceFilter,
+    settings.neglectAlertHoursThreshold,
     sortBy,
   ]);
 
@@ -206,20 +271,22 @@ export const AffectedAreasPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setSelectedAreaId(null)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-400 hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to All Affected Areas
           </button>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openEditModal(selectedArea)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-elevated px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas"
-            >
-              <Edit2 className="h-3.5 w-3.5" />
-              Edit Assessment
-            </button>
+            {canManageAreas && (
+              <button
+                type="button"
+                onClick={() => openEditModal(selectedArea)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-elevated px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas"
+              >
+                <Edit2 className="h-3.5 w-3.5" />
+                Edit Assessment
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setCurrentPage('allocation')}
@@ -266,36 +333,58 @@ export const AffectedAreasPage: React.FC = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4 border-t border-line pt-4 sm:grid-cols-5 text-xs">
+          <div className="grid grid-cols-2 gap-4 border-t border-line pt-4 sm:grid-cols-3 lg:grid-cols-6 text-xs">
             <div>
-              <div className="text-muted">Affected / Total Pop.</div>
+              <div className="text-muted">Affected / Density</div>
               <div className="mt-1 font-mono font-semibold tabular-nums text-ink">
                 {selectedArea.affectedPopulation.toLocaleString()} /{' '}
                 {selectedArea.population.toLocaleString()}
               </div>
-            </div>
-            <div>
-              <div className="text-muted">Total Requested</div>
-              <div className="mt-1 font-mono font-semibold tabular-nums text-ink">
-                {summary.totalRequested.toLocaleString()}
+              <div className="mt-0.5 text-[11px] font-mono text-sky-600 dark:text-sky-400 tabular-nums">
+                {computePopulationDensityPerSqKm(selectedArea).toLocaleString()}/km²
+                {selectedArea.areaSqKm ? ` (${selectedArea.areaSqKm} km²)` : ''}
               </div>
             </div>
             <div>
-              <div className="text-muted">Allocated / Delivered</div>
-              <div className="mt-1 font-mono font-semibold tabular-nums text-ink">
-                {summary.totalAllocated.toLocaleString()} / {summary.totalDelivered.toLocaleString()}
+              <div className="text-muted">Pending Requests</div>
+              <div className="mt-1 font-mono font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                {summary.pendingRequestCount} open
+              </div>
+              <div className="mt-0.5 text-[11px] font-mono text-muted tabular-nums">
+                Req: {summary.totalRequested.toLocaleString()} units
               </div>
             </div>
             <div>
-              <div className="text-muted">Outstanding Unmet</div>
-              <div className="mt-1 font-mono font-semibold tabular-nums text-red-400">
-                {summary.unmet.toLocaleString()} ({(100 - summary.coveragePct).toFixed(0)}%)
+              <div className="text-muted">Allocated (Staged)</div>
+              <div className="mt-1 font-mono font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">
+                {summary.stagedUndispatched.toLocaleString()}
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted">Awaiting dispatch</div>
+            </div>
+            <div>
+              <div className="text-muted">In Transit</div>
+              <div className="mt-1 font-mono font-semibold tabular-nums text-sky-600 dark:text-sky-400">
+                {summary.inTransit.toLocaleString()}
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted">Simulated convoy</div>
+            </div>
+            <div>
+              <div className="text-muted">Delivered</div>
+              <div className="mt-1 font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                {summary.totalDelivered.toLocaleString()}
+              </div>
+              <div className="mt-0.5 text-[11px] font-mono text-red-600 dark:text-red-400 tabular-nums">
+                Unmet: {summary.unmet.toLocaleString()} ({(100 - summary.coveragePct).toFixed(0)}%)
               </div>
             </div>
             <div>
               <div className="text-muted">Last Assistance</div>
               <div className="mt-1 font-mono font-semibold tabular-nums text-ink">
-                {hoursSinceAid === null ? 'Never Delivered' : `${Math.round(hoursSinceAid)}h ago`}
+                {hoursSinceAid === null
+                  ? 'Never Delivered'
+                  : hoursSinceAid < 1
+                  ? 'Last delivery <1h ago'
+                  : `${Math.round(hoursSinceAid)}h ago`}
               </div>
             </div>
           </div>
@@ -392,7 +481,7 @@ export const AffectedAreasPage: React.FC = () => {
                       <span>Req: {r.requestedQuantity}</span>
                       <span>Alloc: {r.allocatedQuantity}</span>
                       <span>Deliv: {r.deliveredQuantity}</span>
-                      <span className="text-red-400">
+                      <span className="text-red-600 dark:text-red-400">
                         Gap: {Math.max(0, r.requestedQuantity - r.deliveredQuantity)} {r.unit}
                       </span>
                     </div>
@@ -413,7 +502,7 @@ export const AffectedAreasPage: React.FC = () => {
                 {areaDels.map((d) => (
                   <div key={d.id} className="py-2.5 first:pt-0 flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-medium text-emerald-400">
+                      <div className="font-medium text-emerald-600 dark:text-emerald-400">
                         Delivered {d.quantity} {d.unit} · {d.resourceName}
                       </div>
                       <div className="text-[11px] text-muted">
@@ -428,7 +517,7 @@ export const AffectedAreasPage: React.FC = () => {
                 {areaAllocs.map((a) => (
                   <div key={a.id} className="py-2.5 last:pb-0 flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-medium text-sky-400">
+                      <div className="font-medium text-sky-600 dark:text-sky-400">
                         Allocated {a.quantity} {a.unit} · {a.resourceName}
                       </div>
                       <div className="text-[11px] text-muted">{a.reason}</div>
@@ -452,14 +541,20 @@ export const AffectedAreasPage: React.FC = () => {
         title={`Affected Areas — ${activeDisaster?.name ?? 'Active Disaster'}`}
         subtitle="Assess sector severity, vulnerability, isolation, and dynamic priority rankings."
         actions={
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 whitespace-nowrap"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Affected Area
-          </button>
+          canManageAreas ? (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Affected Area
+            </button>
+          ) : (
+            <span className="rounded-md border border-line bg-elevated px-3 py-1.5 text-[11px] font-medium text-muted">
+              Read-Only Access
+            </span>
+          )
         }
       />
 
@@ -517,6 +612,34 @@ export const AffectedAreasPage: React.FC = () => {
         </select>
 
         <select
+          aria-label="Filter by aid coverage"
+          value={coverageFilter}
+          onChange={(e) =>
+            setCoverageFilter(e.target.value as 'All' | 'Critical' | 'Partial' | 'Covered')
+          }
+          className="rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink"
+        >
+          <option value="All">All Aid Coverage</option>
+          <option value="Critical">&lt;35% Critical Coverage</option>
+          <option value="Partial">35–79% Partial Coverage</option>
+          <option value="Covered">&ge;80% Covered</option>
+        </select>
+
+        <select
+          aria-label="Filter by assistance status"
+          value={assistanceFilter}
+          onChange={(e) =>
+            setAssistanceFilter(e.target.value as 'All' | 'ZeroAid' | 'Delayed' | 'Assisted')
+          }
+          className="rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink"
+        >
+          <option value="All">All Assistance Status</option>
+          <option value="ZeroAid">Zero Aid Delivered</option>
+          <option value="Delayed">Delayed Assistance (&ge;{settings.neglectAlertHoursThreshold}h)</option>
+          <option value="Assisted">Recently Assisted</option>
+        </select>
+
+        <select
           aria-label="Sort affected areas"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as 'priority' | 'affected' | 'coverage')}
@@ -531,9 +654,9 @@ export const AffectedAreasPage: React.FC = () => {
       {filteredAreas.length === 0 ? (
         <EmptyState
           title="No affected areas match your criteria"
-          description="Clear your active filters or add a new affected area to the selected disaster."
-          actionLabel="Add Affected Area"
-          onAction={openCreateModal}
+          description="Clear your active filters or wait for a Coordinator to register affected areas."
+          actionLabel={canManageAreas ? 'Add Affected Area' : undefined}
+          onAction={canManageAreas ? openCreateModal : undefined}
         />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -557,7 +680,7 @@ export const AffectedAreasPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedAreaId(area.id)}
-                      className="font-medium text-ink hover:text-sky-400 text-left"
+                      className="font-medium text-ink hover:text-sky-600 dark:hover:text-sky-400 text-left"
                     >
                       {area.name}
                     </button>
@@ -572,7 +695,10 @@ export const AffectedAreasPage: React.FC = () => {
                     <StatusLabel status={prio?.category ?? 'Moderate'} />
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-ink">
-                    {area.affectedPopulation.toLocaleString()}
+                    <div>{area.affectedPopulation.toLocaleString()}</div>
+                    <div className="text-[10px] text-muted">
+                      {computePopulationDensityPerSqKm(area).toLocaleString()}/km²
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-muted">{area.isolationLevel}</td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-ink">
@@ -590,17 +716,19 @@ export const AffectedAreasPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedAreaId(area.id)}
-                        className="text-sky-400 hover:underline whitespace-nowrap"
+                        className="text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap"
                       >
                         Inspect
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(area)}
-                        className="text-muted hover:text-ink whitespace-nowrap"
-                      >
-                        Edit
-                      </button>
+                      {canManageAreas && (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(area)}
+                          className="text-muted hover:text-ink whitespace-nowrap"
+                        >
+                          Edit
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -619,7 +747,7 @@ export const AffectedAreasPage: React.FC = () => {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
               {formError}
             </div>
           )}
@@ -653,7 +781,7 @@ export const AffectedAreasPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div>
               <label htmlFor="area-pop" className="block text-xs font-medium text-ink mb-1">
                 Total Population
@@ -679,6 +807,21 @@ export const AffectedAreasPage: React.FC = () => {
                 required
                 value={affectedPopulation}
                 onChange={(e) => setAffectedPopulation(Number(e.target.value))}
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="area-sqkm" className="block text-xs font-medium text-ink mb-1">
+                Footprint Area (km²)
+              </label>
+              <input
+                id="area-sqkm"
+                type="number"
+                min={0.1}
+                step={0.1}
+                required
+                value={areaSqKm}
+                onChange={(e) => setAreaSqKm(Number(e.target.value))}
                 className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink font-mono"
               />
             </div>
@@ -817,6 +960,37 @@ export const AffectedAreasPage: React.FC = () => {
                 max={100}
                 value={shelterShortage}
                 onChange={(e) => setShelterShortage(Number(e.target.value))}
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="area-grid-x" className="block text-xs font-medium text-ink mb-1">
+                Tactical Map Grid X (5–95)
+              </label>
+              <input
+                id="area-grid-x"
+                type="number"
+                min={5}
+                max={95}
+                value={gridX}
+                onChange={(e) => setGridX(Number(e.target.value))}
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="area-grid-y" className="block text-xs font-medium text-ink mb-1">
+                Tactical Map Grid Y (5–95)
+              </label>
+              <input
+                id="area-grid-y"
+                type="number"
+                min={5}
+                max={95}
+                value={gridY}
+                onChange={(e) => setGridY(Number(e.target.value))}
                 className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink font-mono"
               />
             </div>

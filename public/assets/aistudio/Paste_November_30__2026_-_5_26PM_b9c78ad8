@@ -1,0 +1,977 @@
+You are acting as a senior full-stack engineer, disaster-management systems designer, UI/UX specialist, algorithm engineer, and quality-assurance tester.
+
+Your task is to UPGRADE, OPTIMIZE, AND COMPLETE my existing web application named:
+
+FAIRRELIEF
+"Intelligent & Equitable Disaster Resource Allocation Platform"
+
+IMPORTANT:
+This is an EXISTING, BUILT, AND FUNCTIONAL web application.
+
+DO NOT rebuild it from scratch.
+DO NOT replace the existing application with a new template.
+DO NOT unnecessarily redesign the UI.
+DO NOT remove existing features.
+DO NOT destroy existing data structures, functionality, navigation, or working components.
+
+Your first task is to inspect the existing application, understand its architecture, components, navigation, state management, data structures, algorithms, and currently implemented functionality.
+
+Then intelligently improve the application while preserving its existing identity and design.
+
+==================================================
+1. PROJECT PURPOSE
+==================================================
+
+FAIRRELIEF is an AI-assisted disaster resource allocation and decision-support platform designed to assist disaster-response coordinators in managing limited relief resources during emergencies.
+
+The application helps coordinators:
+
+- Monitor disaster situations.
+- Manage affected areas.
+- Record and manage relief requests.
+- Monitor resource inventory.
+- Prioritize affected areas based on urgency and needs.
+- Generate resource allocation recommendations.
+- Identify underserved and neglected communities.
+- Compare resource allocation strategies.
+- Simulate resource availability scenarios.
+- Monitor relief delivery.
+- Analyze disaster situation reports.
+
+The core philosophy:
+
+PRIORITIZE → ALLOCATE → DETECT → SIMULATE → TRACK
+
+The application is a decision-support system.
+
+Final real-world emergency decisions must remain under human supervision.
+
+==================================================
+2. FIRST — CONDUCT A COMPLETE APPLICATION AUDIT
+==================================================
+
+Before modifying anything, inspect the entire existing application.
+
+Audit:
+
+- Dashboard
+- Disaster Operations
+- Affected Areas
+- Relief Requests
+- Resource Inventory
+- Smart Allocation
+- Relief Gap Detector
+- What-If Simulator
+- Alternative Resources
+- Tactical Map
+- Analytics and Reports
+- Activity Log
+- Settings
+- Navigation
+- Data persistence
+- AI integrations
+- All buttons, forms, dialogs, actions, and interactions
+
+Identify:
+
+- Features that already work.
+- Features that are incomplete.
+- Buttons that do nothing.
+- Duplicate functionality.
+- Static or hardcoded metrics.
+- Inconsistent data between pages.
+- Incorrect calculations.
+- Allocation logic errors.
+- Missing validation.
+- Poor user feedback.
+- Broken navigation.
+- Data persistence issues.
+- Components that could be improved without redesigning them.
+
+Do not expose a lengthy audit instead of performing the improvements.
+
+Use the audit internally to guide the implementation.
+
+==================================================
+3. PRESERVE AND IMPROVE THE EXISTING UI
+==================================================
+
+The existing application has a dark disaster-response command-center interface.
+
+Preserve the established visual identity:
+
+- Dark navy background.
+- Cyan/teal highlights.
+- Professional emergency-management dashboard aesthetic.
+- Existing sidebar navigation.
+- Existing cards, tables, alerts, typography, and layout.
+- Existing responsive behavior.
+
+Make only purposeful UI improvements.
+
+Improve:
+
+- Spacing.
+- Visual hierarchy.
+- Readability.
+- Table responsiveness.
+- Empty states.
+- Loading states.
+- Error states.
+- Confirmation dialogs.
+- Tooltips.
+- Interactive feedback.
+
+Do not make the application overly colorful.
+Do not use unnecessary animations.
+Do not overcrowd the dashboard.
+Do not change the entire theme.
+
+The result should look like a professional disaster-response operations platform, not a generic AI-generated admin template.
+
+==================================================
+4. DASHBOARD — IMPROVE THE OPERATIONS OVERVIEW
+==================================================
+
+Transform the existing dashboard into an actionable Disaster Response Command Center.
+
+Retain existing priority affected-area tables and critical alerts, but improve their usefulness.
+
+Provide relevant overview metrics such as:
+
+- Active disasters.
+- Total affected population.
+- Critical affected areas.
+- Pending relief requests.
+- Available resources.
+- Resources allocated.
+- Resources delivered.
+- Unmet demand.
+- Delivery delays.
+
+All metrics must be dynamically calculated from the application's actual data.
+
+DO NOT use unrelated hardcoded values.
+
+Add a section:
+
+"RECOMMENDED ACTIONS"
+
+It should automatically identify important issues from existing data, such as:
+
+- Critical areas receiving little or no assistance.
+- High-priority pending requests.
+- Critical shortages.
+- Allocated resources that haven't been dispatched.
+- Delayed deliveries.
+- Areas with very low aid coverage.
+- Requests exceeding available stock.
+
+Every alert should have a useful action when possible.
+
+Examples:
+
+[View Area]
+[View Request]
+[Allocate Resources]
+[Review Shortage]
+[Track Delivery]
+
+Clicking an action must navigate to the relevant page or open the appropriate details.
+
+Add a clear priority hierarchy:
+
+CRITICAL → Immediate coordinator review
+HIGH → Urgent review
+MODERATE → Monitor
+LOW → Routine monitoring
+
+Avoid unnecessary alert duplication.
+
+The dashboard should answer three questions immediately:
+
+1. What is happening?
+2. What requires attention?
+3. What should the coordinator do next?
+
+==================================================
+5. AFFECTED AREAS — IMPROVE AREA MANAGEMENT
+==================================================
+
+Preserve the existing Affected Areas module and enhance it.
+
+Each area should have a detailed profile containing, wherever supported by the existing data:
+
+- Area name.
+- Disaster association.
+- Population affected.
+- Disaster severity.
+- Priority score.
+- Priority classification.
+- Vulnerability.
+- Accessibility.
+- Resource requirements.
+- Available assistance.
+- Allocated assistance.
+- Dispatched assistance.
+- Delivered assistance.
+- Unmet requirements.
+- Pending requests.
+- Last assistance date.
+- Current status.
+
+Provide a clean detail view or drawer/modal when an area is selected.
+
+Display resource demand, delivered quantities, and remaining demand clearly.
+
+Add meaningful filters:
+
+- Priority.
+- Disaster.
+- Resource shortage.
+- Aid coverage.
+- Status.
+
+Provide a clear explanation for why an area is categorized as Critical or High.
+
+Do not introduce fictional geographical information as real data.
+
+==================================================
+6. SMART ALLOCATION — STRENGTHEN THE CORE ENGINE
+==================================================
+
+This is one of the most important modules of FAIRRELIEF.
+
+Inspect and improve the existing allocation algorithm.
+
+The allocation system must:
+
+- Respect available inventory.
+- Never allocate more resources than available.
+- Never allocate more than the area's remaining demand.
+- Avoid negative quantities.
+- Avoid duplicate allocations.
+- Account for area priorities.
+- Account for unmet requirements.
+- Account for previous assistance where relevant.
+- Handle multiple resource types independently.
+- Handle zero inventory safely.
+- Handle zero demand safely.
+- Provide reproducible and deterministic results.
+- Allow the coordinator to review recommendations before approval.
+
+Priority calculations should use the application's existing intended factors and weights wherever already implemented.
+
+Do not silently replace an existing scoring model.
+
+If the current scoring logic has errors, fix them while preserving its intended design.
+
+Ensure allocations are mathematically valid.
+
+For each resource:
+
+Total allocated quantity across areas must not exceed available inventory.
+
+For each area:
+
+Allocated quantity must not exceed its remaining requirement.
+
+Make the allocation logic transparent and understandable.
+
+Include a "WHY THIS RECOMMENDATION?" explanation.
+
+Example:
+
+Area: Kaveri Delta East
+Resource: Drinking Water
+Recommended Quantity: 500 units
+
+Reason:
+- Severe water shortage.
+- High affected population.
+- Critical priority.
+- Low aid coverage.
+- Significant unmet demand.
+
+Display allocation results in a clean table.
+
+Include coordinator actions such as:
+
+[Generate Allocation]
+[Review Recommendations]
+[Adjust Quantities]
+[Approve Allocation]
+
+Approval must not happen automatically.
+
+Ensure inventory updates correctly when an approved allocation is committed.
+
+Avoid deducting inventory during previews or simulations.
+
+==================================================
+7. RELIEF GAP DETECTOR — MAKE IT ACTIONABLE
+==================================================
+
+Improve the existing Relief Gap Detector.
+
+Detect and categorize relevant gaps using existing application data.
+
+Possible categories:
+
+A. RESOURCE GAP
+Demand exceeds available inventory.
+
+B. COVERAGE GAP
+Areas have significantly low assistance coverage.
+
+C. CRITICAL NEED GAP
+High-priority requirements remain unmet.
+
+D. DELIVERY GAP
+Allocated or dispatched resources have not been confirmed delivered.
+
+E. DELAY GAP
+Requests or deliveries have been pending beyond their expected time.
+
+F. NEGLECT GAP
+Areas have received little or no assistance despite significant needs.
+
+Each detected gap should display:
+
+- Gap category.
+- Severity.
+- Affected area.
+- Resource involved.
+- Required quantity.
+- Delivered quantity.
+- Remaining unmet quantity.
+- Duration or delay, if known.
+- Explanation.
+- Recommended action.
+
+Example:
+
+CRITICAL WATER GAP — Kaveri Delta East
+
+Required: 1,000 units
+Delivered: 110 units
+Remaining: 890 units
+Coverage: 11%
+
+Recommended Action:
+Prioritize water allocation and review delivery availability.
+
+Add useful filters and sorting.
+
+Do not generate fake alerts that are unrelated to actual application data.
+
+Prevent duplicate alerts for the same unresolved issue unless the alert state changes.
+
+Allow the coordinator to review, acknowledge, or navigate to the related issue.
+
+==================================================
+8. RECOMMENDED ACTION CENTER
+==================================================
+
+Introduce or improve a centralized action center.
+
+It should combine important actionable issues from:
+
+- Dashboard alerts.
+- Relief Gap Detector.
+- Pending requests.
+- Smart Allocation.
+- Delivery tracking.
+
+Each action should have:
+
+- Priority.
+- Title.
+- Related area.
+- Related resource.
+- Explanation.
+- Suggested action.
+- Current status.
+
+Example actions:
+
+- Allocate water to a critical area.
+- Review pending medical request.
+- Confirm delayed delivery.
+- Resolve inventory shortage.
+- Review an area with zero assistance.
+- Approve a pending allocation plan.
+
+Actions should be based on real application data.
+
+Avoid making this a redundant page if the current dashboard or alert module already fulfills the purpose. In that case, integrate the functionality into the existing module.
+
+==================================================
+9. RESOURCE INVENTORY — IMPROVE STOCK MANAGEMENT
+==================================================
+
+Inspect and improve the existing inventory module.
+
+Each resource should display:
+
+- Resource name.
+- Resource category.
+- Total quantity.
+- Available quantity.
+- Allocated quantity.
+- Dispatched quantity.
+- Delivered quantity, where supported.
+- Unit.
+- Stock status.
+
+Implement appropriate stock indicators:
+
+- Adequate.
+- Low Stock.
+- Critical Stock.
+- Out of Stock.
+
+Allow coordinators to:
+
+- Add resources.
+- Update quantities.
+- Edit resource information.
+- Remove resources with confirmation.
+- View allocation history.
+- Identify resources in shortage.
+
+Ensure inventory quantities remain consistent across the entire application.
+
+Use validation for quantities.
+
+Quantities must not become negative.
+
+==================================================
+10. RESOURCE JOURNEY / DELIVERY TRACKING
+==================================================
+
+Inspect whether the existing application already has delivery-tracking functionality.
+
+If incomplete, improve or integrate it without creating redundant modules.
+
+Implement the resource lifecycle where supported:
+
+AVAILABLE
+→ ALLOCATED
+→ DISPATCHED
+→ IN TRANSIT
+→ DELIVERED
+
+For each shipment or delivery record, maintain:
+
+- Shipment identifier.
+- Destination.
+- Resource.
+- Quantity.
+- Dispatch status.
+- Delivery status.
+- Date/time, where available.
+- Notes.
+- Coordinator or responsible person, if supported.
+
+Ensure allocated resources are not automatically considered delivered.
+
+Delivery confirmation must update the correct area-level resource records and remaining demand.
+
+The Relief Gap Detector must distinguish between resources that are:
+
+- Available.
+- Allocated.
+- Dispatched.
+- Delivered.
+
+Do not implement fake live GPS tracking.
+
+If tracking is simulated, label it as simulated.
+
+==================================================
+11. EQUITY ALLOCATION / STRATEGY COMPARISON
+==================================================
+
+Improve the existing allocation strategy comparison.
+
+Where already implemented, preserve the following strategies:
+
+1. Equal Distribution.
+2. Population-Based Distribution.
+3. Urgency-Based Distribution.
+4. FAIRRELIEF Equity-Based Distribution.
+
+Ensure all strategies operate on the SAME disaster dataset and inventory values.
+
+Each strategy must respect:
+
+- Available stock.
+- Resource demand.
+- Remaining demand.
+- Allocation constraints.
+
+Compare useful metrics such as:
+
+- Total resources allocated.
+- Demand fulfilled.
+- Unmet demand.
+- Critical needs fulfilled.
+- Area-wise coverage.
+- Minimum area coverage.
+- Distribution balance.
+- Areas remaining underserved.
+
+Use actual calculations.
+
+Do not create fake percentages or pretend that FAIRRELIEF is always the best strategy.
+
+Provide charts or visual comparisons where appropriate.
+
+Add a clear explanation of how each strategy distributes resources.
+
+==================================================
+12. WHAT-IF SIMULATOR
+==================================================
+
+Improve the existing simulator.
+
+Allow the user to adjust hypothetical values such as:
+
+- Food stock.
+- Water stock.
+- Medical supplies.
+- Shelter supplies.
+- Allocation strategy.
+- Optional demand assumptions, if already supported.
+
+Calculate the resulting distribution.
+
+Display a BEFORE vs AFTER comparison containing:
+
+- Resource allocation.
+- Demand fulfillment.
+- Remaining shortage.
+- Critical needs.
+- Area-wise coverage.
+- Changes in priority, where appropriate.
+
+Clearly label all results as SIMULATION.
+
+Simulation must never:
+
+- Modify real inventory.
+- Commit allocations.
+- Change delivery records.
+- Overwrite disaster data.
+
+Provide:
+
+[Run Simulation]
+[Reset Simulation]
+[Compare Results]
+
+Ensure the results are mathematically consistent.
+
+==================================================
+13. ALTERNATIVE RESOURCE FINDER
+==================================================
+
+Inspect the existing Alternative Resources module.
+
+Improve its usefulness when a resource is unavailable.
+
+Use a predefined, sensible alternative-resource mapping.
+
+Examples may include:
+
+- Bottled water → approved potable-water supply.
+- Blankets → emergency thermal blankets.
+- Food packets → approved emergency meal supplies.
+
+Do not recommend unsafe or medically inappropriate substitutions.
+
+Each alternative should display:
+
+- Requested resource.
+- Suggested alternative.
+- Available quantity.
+- Reason for substitution.
+- Compatibility or limitations.
+- Coordinator approval requirement.
+
+Do not automatically substitute resources without review.
+
+==================================================
+14. AI SITUATION ANALYZER
+==================================================
+
+Inspect the existing AI integration.
+
+If AI is already connected, improve the feature without breaking the API integration.
+
+The AI Situation Analyzer should allow a coordinator to enter a disaster report and extract structured information such as:
+
+- Disaster type.
+- Location.
+- Affected population.
+- Severity indicators.
+- Resource shortages.
+- Medical urgency.
+- Accessibility issues.
+- Suggested resource categories.
+- Important observations.
+
+Present extracted information in a reviewable format.
+
+Allow the coordinator to edit and verify the information before importing it into the application.
+
+AI must not invent facts.
+
+If information is missing, label it as unknown rather than guessing.
+
+AI-generated recommendations must not replace the deterministic allocation algorithm.
+
+If AI is not currently integrated, do not pretend it is connected. Improve the interface and integration readiness while keeping the application functional.
+
+==================================================
+15. TACTICAL MAP
+==================================================
+
+Inspect the existing Tactical Map.
+
+Improve it if necessary.
+
+Display affected areas using priority indicators:
+
+- Critical.
+- High.
+- Moderate.
+- Low.
+
+When an area is selected, display:
+
+- Area name.
+- Priority score.
+- Population affected.
+- Main resource shortage.
+- Aid coverage.
+- Current status.
+
+If real geographic coordinates are unavailable, use a clearly labeled simulated map or schematic.
+
+Never present fictional coordinates or locations as verified real-world data.
+
+Do not implement fake live mapping, fake GPS, or fake satellite tracking.
+
+==================================================
+16. GUIDED DEMO MODE
+==================================================
+
+FAIRRELIEF already uses a fictional demo scenario, including Operation Monsoon Shield.
+
+Preserve the existing demo scenario and improve its usability.
+
+Add an optional guided walkthrough if practical.
+
+Walkthrough steps:
+
+1. Explore the Disaster Overview.
+2. Review Affected Areas.
+3. Examine Relief Requests.
+4. Check Resource Inventory.
+5. Generate Smart Allocation.
+6. Explore Relief Gap Detector.
+7. Compare Allocation Strategies.
+8. Run a What-If Simulation.
+9. Review Delivery Tracking.
+10. Explore Analytics.
+
+The walkthrough should:
+
+- Clearly indicate the current step.
+- Explain what the user should look at.
+- Allow the user to navigate to the relevant page.
+- Allow the user to skip or exit.
+- Not interfere with normal application usage.
+
+Do not make the walkthrough intrusive.
+
+==================================================
+17. ANALYTICS AND REPORTS
+==================================================
+
+Inspect the existing analytics module.
+
+Ensure that charts and metrics use real application data.
+
+Provide useful visualizations, where appropriate:
+
+- Resource demand vs. available stock.
+- Area-wise resource allocation.
+- Area-wise coverage.
+- Priority distribution.
+- Unmet demand.
+- Delivery status.
+- Allocation strategy comparison.
+
+Where feasible, support exporting reports in CSV or print-friendly format.
+
+Do not display empty charts with fake data.
+
+Use meaningful empty states when there is no data.
+
+==================================================
+18. DATA CONSISTENCY — VERY IMPORTANT
+==================================================
+
+This is one of the most important requirements.
+
+All modules must use a consistent data source and state-management approach.
+
+If a resource is added or modified in Inventory, relevant information must be reflected in:
+
+- Dashboard.
+- Smart Allocation.
+- Relief Gap Detector.
+- What-If Simulator, where appropriate.
+- Analytics.
+
+If a request is updated, relevant information must be reflected in:
+
+- Affected Areas.
+- Dashboard.
+- Allocation.
+- Gap Detection.
+
+If a delivery is confirmed, it must correctly update:
+
+- Delivery records.
+- Area-level delivered quantities.
+- Remaining demand.
+- Aid coverage.
+- Relevant alerts.
+- Dashboard metrics.
+
+Avoid separate, disconnected datasets for different pages.
+
+Avoid unnecessary duplicate records.
+
+Ensure persistence works according to the application's current architecture.
+
+Do not migrate to a new database or backend unless absolutely necessary.
+
+==================================================
+19. VALIDATION, ERRORS, AND USER EXPERIENCE
+==================================================
+
+Improve the entire application with:
+
+- Input validation.
+- Clear error messages.
+- Confirmation for destructive actions.
+- Confirmation for allocation approval.
+- Empty-state messages.
+- Loading states.
+- Success notifications.
+- Failure notifications.
+- Prevention of duplicate submissions.
+- Protection against invalid quantities.
+- Prevention of negative inventory.
+- Prevention of over-allocation.
+- Safe handling of missing information.
+
+Do not allow buttons to appear functional if they have no actual action.
+
+If an action cannot be implemented, clearly indicate that it is unavailable rather than silently doing nothing.
+
+==================================================
+20. DATA AND DEMO SAFETY
+==================================================
+
+The existing demo scenario uses fictional disaster-response data.
+
+Preserve this concept.
+
+Clearly identify demo data as:
+
+DEMO MODE — FICTIONAL DATA
+
+Do not present fictional disaster events, locations, populations, inventory quantities, or delivery records as real events.
+
+Do not create fake external integrations.
+
+Do not claim the application uses real-time disaster feeds, government databases, GPS, live weather, or real NGO information unless those integrations actually exist.
+
+==================================================
+21. PERFORMANCE AND CODE QUALITY
+==================================================
+
+Improve the existing code without unnecessary rewrites.
+
+Requirements:
+
+- Reuse existing components.
+- Avoid duplicate components.
+- Maintain existing navigation.
+- Maintain current project architecture.
+- Use clear functions and naming.
+- Keep calculations separated from UI components where practical.
+- Avoid unnecessary dependencies.
+- Optimize rendering where needed.
+- Preserve responsive design.
+- Ensure the application works on desktop and smaller screens.
+- Fix console errors and obvious runtime issues.
+- Ensure forms and dialogs function correctly.
+
+Do not replace working components simply to make the code look different.
+
+==================================================
+22. FINAL TESTING AND VERIFICATION
+==================================================
+
+After modifications, test the application thoroughly.
+
+Verify:
+
+A. DASHBOARD
+- Metrics update correctly.
+- Alerts correspond to actual issues.
+- Alert actions navigate correctly.
+
+B. AFFECTED AREAS
+- Area records are consistent.
+- Priority values are correct.
+- Details open correctly.
+- Filters work.
+
+C. RELIEF REQUESTS
+- Requests can be created, edited, reviewed, and updated as supported.
+- Validation works.
+
+D. INVENTORY
+- Quantities update correctly.
+- Negative quantities are impossible.
+- Allocation quantities are accounted for.
+
+E. SMART ALLOCATION
+- Allocation respects stock.
+- Allocation respects remaining demand.
+- Calculations are consistent.
+- Recommendations have explanations.
+- Preview does not deduct stock.
+- Approval updates records correctly.
+
+F. RELIEF GAP DETECTOR
+- Gaps are derived from actual data.
+- Gap categories are correct.
+- Recommendations are relevant.
+- Alerts are not unnecessarily duplicated.
+
+G. DELIVERY TRACKING
+- Status transitions work.
+- Delivery confirmation updates the correct records.
+- Delivered resources are not counted twice.
+
+H. WHAT-IF SIMULATOR
+- Scenario changes affect simulation calculations.
+- Simulation does not change actual application data.
+
+I. STRATEGY COMPARISON
+- All strategies use the same dataset.
+- Calculations are valid.
+- Charts reflect actual results.
+
+J. AI SITUATION ANALYZER
+- Input is handled safely.
+- Extracted data is reviewable.
+- AI does not silently create false disaster records.
+
+K. NAVIGATION
+- All navigation items work.
+- All buttons perform their intended actions.
+- No broken routes.
+
+L. PERSISTENCE
+- Data persists according to the existing architecture.
+- Refreshing does not unexpectedly erase saved data.
+
+Fix discovered problems instead of merely listing them.
+
+==================================================
+23. IMPLEMENTATION RULES
+==================================================
+
+Work in the following order:
+
+PHASE 1:
+Inspect the existing project and architecture.
+
+PHASE 2:
+Identify important functionality gaps and defects.
+
+PHASE 3:
+Improve the underlying data consistency and allocation calculations.
+
+PHASE 4:
+Improve dashboard actionability and explanations.
+
+PHASE 5:
+Improve Relief Gap Detection and delivery tracking.
+
+PHASE 6:
+Improve strategy comparison and simulation.
+
+PHASE 7:
+Improve AI-assisted analysis, map, reports, and guided demo where needed.
+
+PHASE 8:
+Test the complete application.
+
+Do not stop after creating a plan.
+
+Do not merely provide recommendations.
+
+IMPLEMENT the improvements directly in the existing project.
+
+If a feature already exists and works correctly, preserve it and move to the next improvement.
+
+If a feature cannot be fully implemented due to missing backend, credentials, APIs, or data, do not fake it. Implement the best honest functional version possible and clearly identify the limitation.
+
+Prioritize functionality, correctness, consistency, transparency, and user experience over adding unnecessary features.
+
+==================================================
+FINAL OBJECTIVE
+==================================================
+
+Transform FAIRRELIEF into a polished, interconnected, explainable, and functional disaster-response decision-support platform.
+
+The coordinator should be able to:
+
+UNDERSTAND THE DISASTER
+↓
+IDENTIFY THE MOST URGENT AREAS
+↓
+UNDERSTAND WHY THEY ARE PRIORITIZED
+↓
+CHECK RESOURCE AVAILABILITY
+↓
+GENERATE A CONSTRAINED ALLOCATION PLAN
+↓
+REVIEW AND APPROVE ALLOCATION
+↓
+TRACK RESOURCE DELIVERY
+↓
+IDENTIFY REMAINING GAPS
+↓
+COMPARE ALTERNATIVE STRATEGIES
+↓
+SIMULATE POSSIBLE IMPROVEMENTS
+
+The final application must preserve the existing FAIRRELIEF identity and look professional, reliable, realistic, and suitable for a college project demonstration.
+
+BEGIN BY INSPECTING THE EXISTING PROJECT.
+
+THEN IMPLEMENT THE IMPROVEMENTS.
+
+DO NOT REBUILD THE APPLICATION FROM SCRATCH.

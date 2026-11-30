@@ -11,7 +11,34 @@ export type PageId =
   | 'map'
   | 'analytics'
   | 'assistant'
-  | 'settings';
+  | 'settings'
+  | 'profile'
+  | 'users';
+
+export type UserRole = 'ADMINISTRATOR' | 'COORDINATOR' | 'VIEWER';
+
+export type AccountStatus = 'Active' | 'Suspended';
+
+export type AppAccessMode =
+  | 'landing'
+  | 'signin'
+  | 'signup'
+  | 'forgot-password'
+  | 'demo'
+  | 'authenticated';
+
+export interface AuthenticatedUserProfile {
+  uid: string;
+  fullName: string;
+  email: string;
+  emailVerified: boolean;
+  organization: string;
+  role: UserRole;
+  accountStatus: AccountStatus;
+  providerId: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 export type DisasterType =
   | 'Flood'
@@ -78,6 +105,7 @@ export interface AffectedArea {
   coordinates: Coordinates;
   population: number;
   affectedPopulation: number;
+  areaSqKm?: number;
   severity: SeverityLevel;
   severityScore: number; // 0-100
   vulnerabilityScore: number; // 0-100 (elderly, infants, chronic illness, shelter exposure)
@@ -297,17 +325,34 @@ export interface StrategySimulationResult {
   areaResults: AreaSimulationResult[];
 }
 
+export type GapCategory =
+  | 'Resource Gap'
+  | 'Coverage Gap'
+  | 'Critical Need Gap'
+  | 'Delivery Gap'
+  | 'Delay Gap'
+  | 'Neglect Gap';
+
+export type ResourceStockStatus =
+  | 'Adequate'
+  | 'Low Stock'
+  | 'Critical Stock'
+  | 'Out of Stock';
+
 export interface ReliefGapItem {
   id: string;
   areaId: string;
   areaName: string;
   requestId?: string;
+  resourceId?: string;
   resourceName: string;
   category: ResourceCategory;
   unit: string;
   requestedQuantity: number;
   allocatedQuantity: number;
+  dispatchedQuantity: number;
   deliveredQuantity: number;
+  availableInventory: number;
   remainingGap: number;
   coveragePct: number;
   priorityScore: number;
@@ -315,7 +360,11 @@ export interface ReliefGapItem {
   lastAssistanceAt: string | null;
   hoursSinceLastAid: number | null;
   hoursPending: number;
+  gapCategory: GapCategory;
+  secondaryCategories: GapCategory[];
   gapSeverity: GapSeverity;
+  recommendedAction: string;
+  targetPage: PageId;
   reasons: string[];
 }
 
@@ -329,6 +378,27 @@ export interface OperationalAlert {
   resourceId?: string;
   requestId?: string;
   targetPage: PageId;
+}
+
+export type RecommendedActionType =
+  | 'View Area'
+  | 'View Request'
+  | 'Allocate Resources'
+  | 'Review Shortage'
+  | 'Track Delivery';
+
+export interface RecommendedActionItem {
+  id: string;
+  severity: SeverityLevel;
+  categoryLabel: string;
+  title: string;
+  description: string;
+  actionLabel: RecommendedActionType;
+  targetPage: PageId;
+  areaId?: string;
+  areaName?: string;
+  requestId?: string;
+  resourceId?: string;
 }
 
 export interface SavedScenario {
@@ -355,3 +425,86 @@ export interface CategorySummary {
   available: number;
   reserved: number;
 }
+
+export interface QuickStatsSummary {
+  disasters: {
+    total: number;
+    active: number;
+    monitoring: number;
+    contained: number;
+    closed: number;
+    activeRatePct: number;
+  };
+  requests: {
+    total: number;
+    pendingReview: number;
+    approvedUnallocated: number;
+    pendingTotal: number;
+    partiallyAllocated: number;
+    inProgress: number;
+    delivered: number;
+    rejected: number;
+    pendingSharePct: number;
+    fulfillmentPct: number;
+  };
+  utilization: {
+    available: number;
+    allocated: number;
+    reserved: number;
+    delivered: number;
+    activePool: number;
+    totalInventoryPool: number;
+    utilizationRatePct: number;
+    committedSharePct: number;
+  };
+}
+
+export interface SupplyCorridor {
+  id: string;
+  warehouseId: string;
+  warehouseName: string;
+  areaId: string;
+  areaName: string;
+  distanceUnits: number;
+  allocatedUnits: number;
+  pendingUnits: number;
+  inTransitCount: number;
+  status: 'Active Transit' | 'Staged Allocation' | 'Projected Nearest';
+}
+
+export type PredictiveDispatchWindow =
+  | 'Immediate (< 4h)'
+  | 'Priority (< 12h)'
+  | 'Scheduled (< 24h)'
+  | 'Standard (24h+)';
+
+export interface PredictiveRequestFactors {
+  realTimeSeverity: number;
+  populationDensity: number;
+  categoryShortage: number;
+  waitTrajectory: number;
+  accessFriction: number;
+}
+
+export interface PredictiveRequestUrgency {
+  requestId: string;
+  areaId: string;
+  areaName: string;
+  disasterId: string;
+  score: number; // 0-100 composite predictive urgency score
+  predictedUrgency: PriorityCategory;
+  declaredUrgency: SeverityLevel;
+  urgencyMismatch: boolean; // True when predictedUrgency outranks declaredUrgency
+  projectedScore24h: number; // Forecast score if unaddressed over next 24h
+  escalationDelta24h: number;
+  densityPerSqKm: number;
+  affectedRatioPct: number;
+  hoursPending: number;
+  unallocatedQuantity: number;
+  unmetQuantity: number;
+  recommendedDispatchWindow: PredictiveDispatchWindow;
+  factors: PredictiveRequestFactors;
+  rationale: string;
+}
+
+

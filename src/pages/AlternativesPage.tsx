@@ -11,7 +11,10 @@ export const AlternativesPage: React.FC = () => {
     resources,
     alternatives,
     updateAlternativeStatus,
+    can,
   } = useFairRelief();
+
+  const canManageAlternatives = can('manage_alternatives');
 
   const categorySummary = computeCategoryDemandAndSupply(
     activeDisasterId,
@@ -27,7 +30,7 @@ export const AlternativesPage: React.FC = () => {
       />
 
       <div className="rounded-lg border border-line bg-surface p-4 text-xs text-muted flex items-start gap-3">
-        <ShieldAlert className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+        <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
         <p>
           Substitutions are sourced exclusively from controlled logistics compatibility rules—never invented dynamically by generative AI. Review stock availability and approval requirements before confirming an alternative.
         </p>
@@ -73,7 +76,7 @@ export const AlternativesPage: React.FC = () => {
                 <div className="rounded-md border border-line bg-canvas/70 p-3 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted">Approved Substitute:</span>
-                    <span className="font-semibold text-sky-400 text-right">
+                    <span className="font-semibold text-sky-600 dark:text-sky-400 text-right">
                       {alt.alternativeResourceName}
                     </span>
                   </div>
@@ -85,7 +88,7 @@ export const AlternativesPage: React.FC = () => {
                     <span className="text-muted">Substitute Stock Available:</span>
                     <span
                       className={`font-mono tabular-nums font-semibold ${
-                        altAvailableQty > 0 ? 'text-emerald-400' : 'text-red-400'
+                        altAvailableQty > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                       }`}
                     >
                       {altAvailableQty > 0
@@ -95,7 +98,7 @@ export const AlternativesPage: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted">Current Unallocated Demand:</span>
-                    <span className="font-mono tabular-nums text-amber-400">
+                    <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">
                       {unmetInCategory.toLocaleString()} units
                     </span>
                   </div>
@@ -116,33 +119,41 @@ export const AlternativesPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
-                {alt.status !== 'Suggested' && (
-                  <button
-                    type="button"
-                    onClick={() => updateAlternativeStatus(alt.id, 'Suggested')}
-                    className="inline-flex items-center gap-1 rounded-md border border-line bg-elevated px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Reset
-                  </button>
+                {canManageAlternatives ? (
+                  <>
+                    {alt.status !== 'Suggested' && (
+                      <button
+                        type="button"
+                        onClick={() => updateAlternativeStatus(alt.id, 'Suggested')}
+                        className="inline-flex items-center gap-1 rounded-md border border-line bg-elevated px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Reset
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => updateAlternativeStatus(alt.id, 'Rejected')}
+                      className="inline-flex items-center gap-1 rounded-md border border-line bg-elevated px-3 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-canvas"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={altAvailableQty === 0}
+                      onClick={() => updateAlternativeStatus(alt.id, 'Approved')}
+                      className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {altAvailableQty > 0 ? 'Approve Substitute' : 'Unavailable'}
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-[11px] text-muted">
+                    Substitute approval requires Coordinator or Administrator role
+                  </span>
                 )}
-                <button
-                  type="button"
-                  onClick={() => updateAlternativeStatus(alt.id, 'Rejected')}
-                  className="inline-flex items-center gap-1 rounded-md border border-line bg-elevated px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-canvas"
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                  Reject
-                </button>
-                <button
-                  type="button"
-                  disabled={altAvailableQty === 0}
-                  onClick={() => updateAlternativeStatus(alt.id, 'Approved')}
-                  className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {altAvailableQty > 0 ? 'Approve Substitute' : 'Unavailable'}
-                </button>
               </div>
             </article>
           );

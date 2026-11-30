@@ -260,7 +260,7 @@ export const HorizontalProgressList: React.FC<{
                 <button
                   type="button"
                   onClick={item.onClick}
-                  className="font-medium text-ink hover:text-sky-400 text-left truncate"
+                  className="font-medium text-ink hover:text-sky-600 dark:hover:text-sky-400 text-left truncate"
                 >
                   {item.label}
                 </button>

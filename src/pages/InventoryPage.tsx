@@ -1,8 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Minus, Plus, Search } from 'lucide-react';
+import { History, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { useFairRelief } from '../context/FairReliefContext';
-import { RESOURCE_CATEGORIES } from '../engine/calculations';
-import type { ResourceCategory, ResourceItem } from '../types/fairrelief';
+import {
+  classifyResourceStockStatus,
+  RESOURCE_CATEGORIES,
+} from '../engine/calculations';
+import type {
+  ResourceCategory,
+  ResourceItem,
+  ResourceStockStatus,
+} from '../types/fairrelief';
 import {
   ConfirmDialog,
   EmptyState,
@@ -12,12 +19,29 @@ import {
 } from '../components/ui/Primitives';
 
 export const InventoryPage: React.FC = () => {
-  const { resources, warehouses, addResource, updateResource, adjustResourceStock } =
-    useFairRelief();
+  const {
+    resources,
+    warehouses,
+    allocations,
+    deliveries,
+    areas,
+    addResource,
+    updateResource,
+    adjustResourceStock,
+    deleteResource,
+    pushToast,
+    globalSearch,
+    can,
+  } = useFairRelief();
+
+  const canManageInventory = can('manage_inventory');
+  const canDeleteInventory = can('delete_inventory');
 
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('All');
-  const [availFilter, setAvailFilter] = useState<'All' | 'Low' | 'Healthy'>('All');
+  const [availFilter, setAvailFilter] = useState<'All' | ResourceStockStatus>('All');
+  const [historyRes, setHistoryRes] = useState<ResourceItem | null>(null);
+  const [deleteTargetRes, setDeleteTargetRes] = useState<ResourceItem | null>(null);
 
   // Add / Edit Resource Modal
   const [resModalOpen, setResModalOpen] = useState(false);
@@ -156,40 +180,63 @@ export const InventoryPage: React.FC = () => {
   };
 
   const filteredResources = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const localQ = search.trim().toLowerCase();
+    const globalQ = globalSearch.trim().toLowerCase();
     return resources.filter((r) => {
-      if (
-        q &&
-        !r.name.toLowerCase().includes(q) &&
-        !r.warehouseName.toLowerCase().includes(q) &&
-        !r.id.toLowerCase().includes(q)
-      ) {
+      const matches = (term: string) =>
+        !term ||
+        r.name.toLowerCase().includes(term) ||
+        r.warehouseName.toLowerCase().includes(term) ||
+        r.category.toLowerCase().includes(term) ||
+        r.id.toLowerCase().includes(term);
+      if (!matches(localQ) || !matches(globalQ)) {
         return false;
       }
       if (catFilter !== 'All' && r.category !== catFilter) return false;
-      const isLow = r.quantityAvailable <= r.lowStockThreshold;
-      if (availFilter === 'Low' && !isLow) return false;
-      if (availFilter === 'Healthy' && isLow) return false;
+      const tier = classifyResourceStockStatus(r);
+      if (availFilter !== 'All' && tier !== availFilter) return false;
       return true;
     });
-  }, [resources, search, catFilter, availFilter]);
+  }, [resources, search, globalSearch, catFilter, availFilter]);
 
-  const lowStockCount = resources.filter((r) => r.quantityAvailable <= r.lowStockThreshold).length;
+  const lowOrCriticalCount = resources.filter(
+    (r) => classifyResourceStockStatus(r) !== 'Adequate'
+  ).length;
+  const areaNameById = useMemo(() => new Map(areas.map((a) => [a.id, a.name])), [areas]);
+
+  const executeDeleteResource = () => {
+    if (!deleteTargetRes) return;
+    const res = deleteResource(deleteTargetRes.id);
+    setDeleteTargetRes(null);
+    if (!res.ok) {
+      pushToast({
+        type: 'error',
+        title: 'Cannot Remove Resource',
+        description: res.error ?? 'Active requests still reference this resource.',
+      });
+    }
+  };
 
   return (
     <div className="space-y-6">
       <SectionHeader
         title="Centralized Resource Inventory"
-        subtitle={`Tracking ${resources.length} emergency supply lines across ${warehouses.length} regional depots (${lowStockCount} low-stock alerts).`}
+        subtitle={`Tracking ${resources.length} emergency supply lines across ${warehouses.length} regional depots (${lowOrCriticalCount} low/critical/depleted lines).`}
         actions={
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 whitespace-nowrap"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Resource
-          </button>
+          canManageInventory ? (
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Resource
+            </button>
+          ) : (
+            <span className="rounded-md border border-line bg-elevated px-3 py-1.5 text-[11px] font-medium text-muted">
+              Read-Only Inventory
+            </span>
+          )
         }
       />
 
@@ -247,21 +294,23 @@ export const InventoryPage: React.FC = () => {
         <select
           aria-label="Filter by stock status"
           value={availFilter}
-          onChange={(e) => setAvailFilter(e.target.value as 'All' | 'Low' | 'Healthy')}
+          onChange={(e) => setAvailFilter(e.target.value as 'All' | ResourceStockStatus)}
           className="rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink"
         >
           <option value="All">All Stock Levels</option>
-          <option value="Low">Low Stock Only</option>
-          <option value="Healthy">Adequate Stock Only</option>
+          <option value="Adequate">Adequate</option>
+          <option value="Low Stock">Low Stock</option>
+          <option value="Critical Stock">Critical Stock</option>
+          <option value="Out of Stock">Out of Stock</option>
         </select>
       </div>
 
       {filteredResources.length === 0 ? (
         <EmptyState
           title="No inventory items match filters"
-          description="Clear search filters or register a new emergency supply item."
-          actionLabel="Add Resource"
-          onAction={openAddModal}
+          description="Clear search filters or wait for a Coordinator to register emergency supply lines."
+          actionLabel={canManageInventory ? 'Add Resource' : undefined}
+          onAction={canManageInventory ? openAddModal : undefined}
         />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -271,77 +320,102 @@ export const InventoryPage: React.FC = () => {
                 <th className="px-4 py-3 font-medium">Resource</th>
                 <th className="px-4 py-3 font-medium">Category</th>
                 <th className="px-4 py-3 font-medium">Warehouse</th>
+                <th className="px-4 py-3 font-medium text-right">Total Pool</th>
                 <th className="px-4 py-3 font-medium text-right">Available</th>
-                <th className="px-4 py-3 font-medium text-right">Allocated</th>
-                <th className="px-4 py-3 font-medium text-right">Delivered</th>
+                <th className="px-4 py-3 font-medium text-right">Staged / Transit</th>
+                <th className="px-4 py-3 font-medium text-right">Delivered (Cum.)</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium text-right">Stock Controls</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {filteredResources.map((r) => {
-                const isLow = r.quantityAvailable <= r.lowStockThreshold;
-                const stockStatus =
-                  r.quantityAvailable === 0 ? 'Critical' : isLow ? 'High' : 'Nominal';
-                const statusLabel =
-                  r.quantityAvailable === 0
-                    ? 'Depleted'
-                    : isLow
-                    ? 'Low Stock'
-                    : 'Available';
+                const stockTier = classifyResourceStockStatus(r);
+                const undeliveredAllocated = Math.max(0, r.quantityAllocated - r.quantityDelivered);
+                const totalPool = r.quantityAvailable + undeliveredAllocated + r.quantityReserved;
 
                 return (
                   <tr key={r.id} className="hover:bg-elevated/40">
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink">{r.name}</div>
                       <div className="text-[11px] text-muted font-mono">
-                        {r.id} · {r.condition}
+                        {r.id} · {r.condition} · Unit: {r.unit}
                         {r.expiryDate ? ` · Exp ${r.expiryDate}` : ''}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-muted">{r.category}</td>
                     <td className="px-4 py-3 text-muted">{r.warehouseName}</td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-muted">
+                      {totalPool.toLocaleString()}
+                      <div className="text-[10px]">{r.unit}</div>
+                    </td>
                     <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-ink">
                       {r.quantityAvailable.toLocaleString()}
-                      <div className="text-[10px] font-normal text-muted">{r.unit}</div>
+                      <div className="text-[10px] font-normal text-muted">
+                        Thresh: {r.lowStockThreshold.toLocaleString()}
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-indigo-400">
-                      {r.quantityAllocated.toLocaleString()}
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
+                      {undeliveredAllocated.toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-400">
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                       {r.quantityDelivered.toLocaleString()}
                     </td>
                     <td className="px-4 py-3">
-                      <StatusLabel status={stockStatus === 'Nominal' ? 'Nominal' : stockStatus} />
-                      <div className="text-[10px] text-muted">{statusLabel}</div>
+                      <StatusLabel status={stockTier} />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {canManageInventory && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openAdjustModal(r, 'add')}
+                              aria-label={`Add stock to ${r.name}`}
+                              className="inline-flex items-center gap-1 rounded border border-line bg-elevated px-2 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:bg-canvas whitespace-nowrap"
+                            >
+                              <Plus className="h-3 w-3" />
+                              Add
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openAdjustModal(r, 'remove')}
+                              aria-label={`Deduct stock from ${r.name}`}
+                              className="inline-flex items-center gap-1 rounded border border-line bg-elevated px-2 py-1 text-[11px] font-medium text-amber-600 dark:text-amber-400 hover:bg-canvas whitespace-nowrap"
+                            >
+                              <Minus className="h-3 w-3" />
+                              Deduct
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
-                          onClick={() => openAdjustModal(r, 'add')}
-                          aria-label={`Add stock to ${r.name}`}
-                          className="inline-flex items-center gap-1 rounded border border-line bg-elevated px-2 py-1 text-[11px] font-medium text-emerald-400 hover:bg-canvas whitespace-nowrap"
+                          onClick={() => setHistoryRes(r)}
+                          aria-label={`View allocation history for ${r.name}`}
+                          className="inline-flex items-center gap-1 rounded border border-line bg-elevated px-2 py-1 text-[11px] font-medium text-sky-600 dark:text-sky-400 hover:bg-canvas whitespace-nowrap"
                         >
-                          <Plus className="h-3 w-3" />
-                          Add
+                          <History className="h-3 w-3" />
+                          History
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => openAdjustModal(r, 'remove')}
-                          aria-label={`Remove stock from ${r.name}`}
-                          className="inline-flex items-center gap-1 rounded border border-line bg-elevated px-2 py-1 text-[11px] font-medium text-amber-400 hover:bg-canvas whitespace-nowrap"
-                        >
-                          <Minus className="h-3 w-3" />
-                          Remove
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(r)}
-                          className="text-muted hover:text-ink whitespace-nowrap"
-                        >
-                          Edit
-                        </button>
+                        {canManageInventory && (
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(r)}
+                            className="px-1.5 text-muted hover:text-ink whitespace-nowrap"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {canDeleteInventory && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTargetRes(r)}
+                            aria-label={`Delete resource ${r.name}`}
+                            className="rounded p-1 text-muted hover:text-red-600 dark:hover:text-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -360,7 +434,7 @@ export const InventoryPage: React.FC = () => {
       >
         <form onSubmit={handleResourceSubmit} className="space-y-4">
           {formError && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
               {formError}
             </div>
           )}
@@ -519,7 +593,7 @@ export const InventoryPage: React.FC = () => {
         {stockModalRes && (
           <form onSubmit={handleAdjustSubmit} className="space-y-4">
             {stockError && (
-              <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+              <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
                 {stockError}
               </div>
             )}
@@ -583,17 +657,134 @@ export const InventoryPage: React.FC = () => {
 
       <ConfirmDialog
         open={confirmRemoveOpen}
-        title="Confirm Stock Removal"
-        message={`Remove ${stockAmount.toLocaleString()} ${stockModalRes?.unit ?? ''} from ${
-          stockModalRes?.name ?? ''
-        }? Available inventory will decrease to ${
-          (stockModalRes?.quantityAvailable ?? 0) - stockAmount
-        }.`}
-        confirmLabel="Remove Stock"
+        title="Confirm Stock Deduction"
+        message={(() => {
+          const safeAmt = Number.isFinite(stockAmount) ? Math.max(0, Math.round(stockAmount)) : 0;
+          const nextAvail = Math.max(0, (stockModalRes?.quantityAvailable ?? 0) - safeAmt);
+          return `Deduct ${safeAmt.toLocaleString()} ${stockModalRes?.unit ?? ''} from ${
+            stockModalRes?.name ?? ''
+          }? Available inventory will decrease to ${nextAvail.toLocaleString()}.`;
+        })()}
+        confirmLabel="Deduct Stock"
         tone="danger"
         onConfirm={executeConfirmedRemoval}
         onCancel={() => setConfirmRemoveOpen(false)}
       />
+
+      <ConfirmDialog
+        open={Boolean(deleteTargetRes)}
+        title="Remove Resource Line"
+        message={`Remove ${deleteTargetRes?.name ?? ''} (${deleteTargetRes?.id ?? ''}) from centralized inventory? Resources referenced by active requests cannot be deleted.`}
+        confirmLabel="Remove Resource"
+        tone="danger"
+        onConfirm={executeDeleteResource}
+        onCancel={() => setDeleteTargetRes(null)}
+      />
+
+      {/* Allocation & Delivery History Modal */}
+      <Modal
+        open={Boolean(historyRes)}
+        onClose={() => setHistoryRes(null)}
+        title={`Allocation & Delivery History — ${historyRes?.name ?? ''}`}
+        subtitle={
+          historyRes
+            ? `${historyRes.id} · ${historyRes.warehouseName} · ${historyRes.unit}`
+            : undefined
+        }
+        maxWidthClass="max-w-2xl"
+      >
+        {historyRes && (() => {
+          const resAllocs = allocations.filter((a) => a.resourceId === historyRes.id);
+          const resDels = deliveries.filter((d) => d.resourceId === historyRes.id);
+          return (
+            <div className="space-y-5 text-xs">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-md border border-line bg-canvas p-3">
+                  <div className="text-muted">Available</div>
+                  <div className="mt-1 font-mono text-base font-semibold text-ink tabular-nums">
+                    {historyRes.quantityAvailable.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-md border border-line bg-canvas p-3">
+                  <div className="text-muted">Reserved</div>
+                  <div className="mt-1 font-mono text-base font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
+                    {historyRes.quantityReserved.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-md border border-line bg-canvas p-3">
+                  <div className="text-muted">Allocated (Cum.)</div>
+                  <div className="mt-1 font-mono text-base font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                    {historyRes.quantityAllocated.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-md border border-line bg-canvas p-3">
+                  <div className="text-muted">Delivered (Cum.)</div>
+                  <div className="mt-1 font-mono text-base font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    {historyRes.quantityDelivered.toLocaleString()}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold text-ink mb-2">
+                  Allocations ({resAllocs.length})
+                </h4>
+                {resAllocs.length === 0 ? (
+                  <p className="text-muted py-2">No recorded allocations for this resource.</p>
+                ) : (
+                  <div className="divide-y divide-line max-h-48 overflow-y-auto rounded-md border border-line px-3">
+                    {resAllocs.map((a) => (
+                      <div key={a.id} className="py-2 flex items-start justify-between gap-3">
+                        <div>
+                          <div className="font-medium text-ink">
+                            {areaNameById.get(a.areaId) ?? a.areaId} ·{' '}
+                            <span className="font-mono">{a.quantity.toLocaleString()} {a.unit}</span>
+                          </div>
+                          <div className="text-[11px] text-muted">
+                            {a.requestId} · {a.strategyUsed} · {a.reason}
+                          </div>
+                        </div>
+                        <span className="font-mono text-[10px] text-muted whitespace-nowrap">
+                          {new Date(a.allocatedAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h4 className="font-semibold text-ink mb-2">
+                  Confirmed Deliveries ({resDels.length})
+                </h4>
+                {resDels.length === 0 ? (
+                  <p className="text-muted py-2">No confirmed deliveries recorded yet.</p>
+                ) : (
+                  <div className="divide-y divide-line max-h-48 overflow-y-auto rounded-md border border-line px-3">
+                    {resDels.map((d) => (
+                      <div key={d.id} className="py-2 flex items-start justify-between gap-3">
+                        <div>
+                          <div className="font-medium text-emerald-600 dark:text-emerald-400">
+                            {d.id} · {areaNameById.get(d.areaId) ?? d.areaId} ·{' '}
+                            <span className="font-mono">{d.quantity.toLocaleString()} {d.unit}</span>
+                          </div>
+                          <div className="text-[11px] text-muted">
+                            {d.requestId} · Confirmed by {d.confirmedBy}
+                            {d.notes ? ` — ${d.notes}` : ''}
+                          </div>
+                        </div>
+                        <span className="font-mono text-[10px] text-muted whitespace-nowrap">
+                          {new Date(d.deliveredAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
     </div>
   );
 };

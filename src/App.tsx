@@ -1,7 +1,17 @@
 import React from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { FairReliefProvider, useFairRelief } from './context/FairReliefContext';
 import { AppShell } from './components/layout/AppShell';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ToastContainer } from './components/ui/Primitives';
+import { isRouteAllowed } from './auth/permissions';
+import {
+  AuthLoadingScreen,
+  ForgotPasswordScreen,
+  LandingScreen,
+  SignInScreen,
+  SignUpScreen,
+} from './pages/AuthPages';
 import { OverviewPage } from './pages/OverviewPage';
 import { DisastersPage } from './pages/DisastersPage';
 import { AffectedAreasPage } from './pages/AffectedAreasPage';
@@ -15,11 +25,18 @@ import { MapPage } from './pages/MapPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AdminUsersPage } from './pages/AdminUsersPage';
 
 const ActivePageRouter: React.FC = () => {
   const { currentPage } = useFairRelief();
+  const { appMode, userProfile } = useAuth();
 
-  switch (currentPage) {
+  const resolvedPage = isRouteAllowed(currentPage, userProfile?.role, appMode)
+    ? currentPage
+    : 'overview';
+
+  switch (resolvedPage) {
     case 'overview':
       return <OverviewPage />;
     case 'disasters':
@@ -46,18 +63,52 @@ const ActivePageRouter: React.FC = () => {
       return <AssistantPage />;
     case 'settings':
       return <SettingsPage />;
+    case 'profile':
+      return <ProfilePage />;
+    case 'users':
+      return <AdminUsersPage />;
     default:
       return <OverviewPage />;
   }
 };
 
+const AppRoot: React.FC = () => {
+  const { authLoading, appMode } = useAuth();
+
+  if (authLoading) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (appMode === 'landing') {
+    return <LandingScreen />;
+  }
+  if (appMode === 'signin') {
+    return <SignInScreen />;
+  }
+  if (appMode === 'signup') {
+    return <SignUpScreen />;
+  }
+  if (appMode === 'forgot-password') {
+    return <ForgotPasswordScreen />;
+  }
+
+  return (
+    <AppShell>
+      <ActivePageRouter />
+    </AppShell>
+  );
+};
+
 export default function App() {
   return (
-    <FairReliefProvider>
-      <AppShell>
-        <ActivePageRouter />
-      </AppShell>
-      <ToastContainer />
-    </FairReliefProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <FairReliefProvider>
+          <AppRoot />
+          <ToastContainer />
+        </FairReliefProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
+

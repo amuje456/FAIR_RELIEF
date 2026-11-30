@@ -3,20 +3,32 @@ import {
   Activity,
   AlertOctagon,
   ArrowRight,
+  CheckCircle2,
   ClipboardList,
+  Clock,
+  Database,
   Package,
+  Play,
+  ShieldCheck,
   Truck,
   Users,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useFairRelief } from '../context/FairReliefContext';
 import {
   computeCategoryDemandAndSupply,
+  computeQuickStats,
   getAreaRequestSummary,
+  hoursBetween,
 } from '../engine/calculations';
+import { DEMO_REFERENCE_TIME } from '../data/demoData';
+import type { RecommendedActionItem } from '../types/fairrelief';
 import { DemandSupplyChart } from '../components/charts/Charts';
+import { QuickStatsCard } from '../components/charts/QuickStatsCard';
 import { KpiCard, SectionHeader, StatusLabel } from '../components/ui/Primitives';
 
 export const OverviewPage: React.FC = () => {
+  const { appMode, enterDemoMode, roleDisplayLabel } = useAuth();
   const {
     disasters,
     activeDisaster,
@@ -25,12 +37,24 @@ export const OverviewPage: React.FC = () => {
     activeDisasterRequests,
     resources,
     areaPriorities,
-    operationalAlerts,
+    pendingPredictiveQueue,
+    recommendedActions,
+    acknowledgedIds,
+    toggleAcknowledgeItem,
+    settings,
     activityLogs,
     globalSearch,
     setCurrentPage,
     openAreaDetail,
+    openRequestDetail,
+    openDeliveryTracking,
+    can,
+    workspaceLoading,
+    workspaceInitialized,
+    initializeAuthenticatedWorkspace,
   } = useFairRelief();
+
+  const [initializingWorkspace, setInitializingWorkspace] = React.useState(false);
 
   const kpis = useMemo(() => {
     const activeDisastersCount = disasters.filter((d) => d.status === 'Active').length;
@@ -38,21 +62,55 @@ export const OverviewPage: React.FC = () => {
     const criticalAreasCount = activeDisasterAreas.filter(
       (a) => areaPriorities.get(a.id)?.category === 'Critical'
     ).length;
-    const pendingRequestsCount = activeDisasterRequests.filter(
-      (r) => r.status === 'Pending' || r.status === 'Under Review' || r.status === 'Approved'
+    const reviewRequestsCount = activeDisasterRequests.filter(
+      (r) => r.status === 'Pending' || r.status === 'Under Review'
     ).length;
+    const approvedUnallocatedCount = activeDisasterRequests.filter(
+      (r) => r.status === 'Approved'
+    ).length;
+    const pendingRequestsCount = reviewRequestsCount + approvedUnallocatedCount;
     const totalAvailable = resources.reduce((s, r) => s + r.quantityAvailable, 0);
     const totalDistributed = resources.reduce((s, r) => s + r.quantityDelivered, 0);
+    const unmetDemand = activeDisasterRequests
+      .filter((r) => r.status !== 'Rejected')
+      .reduce((s, r) => s + Math.max(0, r.requestedQuantity - r.deliveredQuantity), 0);
+    const delayedCount = activeDisasterRequests.filter((r) => {
+      if (r.status === 'Delivered' || r.status === 'Rejected') return false;
+      const hrs = hoursBetween(r.requestedAt, DEMO_REFERENCE_TIME) ?? 0;
+      return hrs >= settings.pendingAlertHoursThreshold;
+    }).length;
+    const inTransitCount = activeDisasterRequests.filter((r) => r.status === 'In Transit').length;
 
     return {
       activeDisastersCount,
       totalAffected,
       criticalAreasCount,
+      reviewRequestsCount,
+      approvedUnallocatedCount,
       pendingRequestsCount,
       totalAvailable,
       totalDistributed,
+      unmetDemand,
+      delayedCount,
+      inTransitCount,
     };
-  }, [disasters, activeDisasterAreas, activeDisasterRequests, resources, areaPriorities]);
+  }, [disasters, activeDisasterAreas, activeDisasterRequests, resources, areaPriorities, settings.pendingAlertHoursThreshold]);
+
+  const handleExecuteAction = (action: RecommendedActionItem) => {
+    if (action.actionLabel === 'View Area' && action.areaId) {
+      openAreaDetail(action.areaId);
+      return;
+    }
+    if (action.actionLabel === 'View Request' && action.requestId) {
+      openRequestDetail(action.requestId);
+      return;
+    }
+    if (action.actionLabel === 'Track Delivery') {
+      openDeliveryTracking(action.requestId);
+      return;
+    }
+    setCurrentPage(action.targetPage);
+  };
 
   const rankedAreas = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
@@ -69,6 +127,11 @@ export const OverviewPage: React.FC = () => {
   const categoryData = useMemo(
     () => computeCategoryDemandAndSupply(activeDisasterId, activeDisasterRequests, resources),
     [activeDisasterId, activeDisasterRequests, resources]
+  );
+
+  const quickStats = useMemo(
+    () => computeQuickStats(disasters, activeDisasterRequests, resources),
+    [disasters, activeDisasterRequests, resources]
   );
 
   const inventoryBreakdown = useMemo(() => {
@@ -94,6 +157,67 @@ export const OverviewPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Authenticated Empty Workspace Setup Banner */}
+      {appMode === 'authenticated' &&
+        !workspaceLoading &&
+        !workspaceInitialized &&
+        disasters.length === 0 && (
+          <section
+            aria-label="Authenticated workspace initialization"
+            className="rounded-lg border border-sky-500/40 bg-sky-500/10 p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+          >
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400">
+                <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>AUTHENTICATED WORKSPACE READY · ROLE: {roleDisplayLabel.toUpperCase()}</span>
+              </div>
+              <h2 className="text-base font-semibold text-ink">
+                No Cloud Operational Records Seeded Yet
+              </h2>
+              <p className="text-xs text-muted max-w-2xl leading-relaxed">
+                {can('manage_disasters')
+                  ? 'Authenticated workspaces start clean and isolated from Demo Mode. Initialize an operational baseline in Firestore or create your first disaster operation manually.'
+                  : 'This authenticated workspace is currently empty. A Disaster Coordinator or Administrator must initialize operational records before live operations appear, or you can explore the isolated Demo Mode.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {can('manage_disasters') ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={initializingWorkspace}
+                    onClick={async () => {
+                      setInitializingWorkspace(true);
+                      await initializeAuthenticatedWorkspace();
+                      setInitializingWorkspace(false);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {initializingWorkspace ? 'Initializing...' : 'Initialize Operational Baseline'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage('disasters')}
+                    className="rounded-md border border-line bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:bg-elevated whitespace-nowrap"
+                  >
+                    Create Disaster Manually
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => enterDemoMode('overview')}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-500 whitespace-nowrap"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Explore Isolated Demo Mode
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
       {/* Situation Overview Header Strip */}
       {activeDisaster && (
         <section
@@ -167,7 +291,7 @@ export const OverviewPage: React.FC = () => {
         <KpiCard
           label="Open Requests"
           value={kpis.pendingRequestsCount}
-          context={`${activeDisasterRequests.length} total requests`}
+          context={`${kpis.reviewRequestsCount} review · ${kpis.approvedUnallocatedCount} approved`}
           icon={<ClipboardList className="h-4 w-4" />}
           tone="warning"
           onClick={() => setCurrentPage('requests')}
@@ -186,9 +310,67 @@ export const OverviewPage: React.FC = () => {
           context="Confirmed deliveries"
           icon={<Truck className="h-4 w-4" />}
           tone="success"
-          onClick={() => setCurrentPage('analytics')}
+          onClick={() => openDeliveryTracking()}
         />
       </section>
+
+      {/* Unmet Demand & Delivery Delay Signal Bar */}
+      <section
+        aria-label="Unmet demand and delivery delay summary"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs"
+      >
+        <button
+          type="button"
+          onClick={() => setCurrentPage('gaps')}
+          className="flex items-center justify-between rounded-lg border border-line bg-surface px-4 py-3 text-left hover:bg-elevated transition-colors"
+        >
+          <div>
+            <div className="text-muted">Unmet Demand</div>
+            <div className="mt-0.5 font-mono text-base font-semibold tabular-nums text-red-600 dark:text-red-400">
+              {kpis.unmetDemand.toLocaleString()} units
+            </div>
+          </div>
+          <span className="text-[11px] font-medium text-sky-600 dark:text-sky-400">Inspect Gaps &rarr;</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentPage('gaps')}
+          className="flex items-center justify-between rounded-lg border border-line bg-surface px-4 py-3 text-left hover:bg-elevated transition-colors"
+        >
+          <div>
+            <div className="text-muted">Delivery Delays (&ge;{settings.pendingAlertHoursThreshold}h)</div>
+            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-base font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+              <Clock className="h-4 w-4" aria-hidden="true" />
+              <span>{kpis.delayedCount} delayed</span>
+            </div>
+          </div>
+          <span className="text-[11px] font-medium text-sky-600 dark:text-sky-400">Review Delays &rarr;</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openDeliveryTracking()}
+          className="flex items-center justify-between rounded-lg border border-line bg-surface px-4 py-3 text-left hover:bg-elevated transition-colors"
+        >
+          <div>
+            <div className="text-muted">Active In-Transit Convoys</div>
+            <div className="mt-0.5 font-mono text-base font-semibold tabular-nums text-sky-600 dark:text-sky-400">
+              {kpis.inTransitCount} active shipment{kpis.inTransitCount === 1 ? '' : 's'}
+            </div>
+          </div>
+          <span className="text-[11px] font-medium text-sky-600 dark:text-sky-400">Track Shipments &rarr;</span>
+        </button>
+      </section>
+
+      {/* Aggregated Quick Stats Visualization Card */}
+      <QuickStatsCard
+        stats={quickStats}
+        activeDisasterName={activeDisaster?.name}
+        topPredictiveRequest={pendingPredictiveQueue[0] ?? null}
+        escalatedPendingCount={pendingPredictiveQueue.filter((p) => p.urgencyMismatch).length}
+        onNavigate={setCurrentPage}
+      />
 
       {/* Main Analytics + Priority Areas Split */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -201,7 +383,7 @@ export const OverviewPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCurrentPage('areas')}
-                className="text-xs font-medium text-sky-400 hover:underline whitespace-nowrap"
+                className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap"
               >
                 Manage All Areas
               </button>
@@ -230,7 +412,7 @@ export const OverviewPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openAreaDetail(area.id)}
-                        className="font-medium text-ink hover:text-sky-400 text-left"
+                        className="font-medium text-ink hover:text-sky-600 dark:hover:text-sky-400 text-left"
                       >
                         {area.name}
                       </button>
@@ -252,10 +434,10 @@ export const OverviewPage: React.FC = () => {
                       <span
                         className={
                           summary.coveragePct < 35
-                            ? 'text-red-400 font-semibold'
+                            ? 'text-red-600 dark:text-red-400 font-semibold'
                             : summary.coveragePct < 70
-                            ? 'text-amber-400'
-                            : 'text-emerald-400'
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
                         }
                       >
                         {summary.coveragePct.toFixed(0)}%
@@ -271,45 +453,73 @@ export const OverviewPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Critical Alerts Panel (4 cols) */}
+        {/* Recommended Actions Center (4 cols) */}
         <section className="xl:col-span-4 rounded-lg border border-line bg-surface p-5 flex flex-col">
           <SectionHeader
-            title="Critical Alerts"
-            subtitle="Rule-based detection from current shortages & delays."
+            title="Recommended Actions"
+            subtitle="Deduplicated coordinator queue ranked Critical → High → Moderate → Low."
             actions={
               <button
                 type="button"
                 onClick={() => setCurrentPage('gaps')}
-                className="text-xs font-medium text-sky-400 hover:underline whitespace-nowrap"
+                className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap"
               >
                 Gap Detector
               </button>
             }
           />
           <div className="mt-4 divide-y divide-line flex-1">
-            {operationalAlerts.length === 0 ? (
-              <p className="py-6 text-xs text-muted">No critical alerts currently active.</p>
+            {recommendedActions.length === 0 ? (
+              <p className="py-6 text-xs text-muted">No recommended actions currently triggered.</p>
             ) : (
-              operationalAlerts.slice(0, 5).map((alert) => (
-                <div key={alert.id} className="py-3 first:pt-0 last:pb-0 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <StatusLabel status={alert.severity} />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        alert.areaId
-                          ? openAreaDetail(alert.areaId)
-                          : setCurrentPage(alert.targetPage)
-                      }
-                      className="text-[11px] font-medium text-sky-400 hover:underline"
-                    >
-                      Review
-                    </button>
+              recommendedActions.slice(0, 6).map((item) => {
+                const acknowledged = acknowledgedIds.includes(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className={`py-3 first:pt-0 last:pb-0 space-y-1.5 ${
+                      acknowledged ? 'opacity-60' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <StatusLabel status={item.severity} />
+                        <span className="truncate rounded bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                          {item.categoryLabel}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleAcknowledgeItem(item.id)}
+                        aria-label={`${acknowledged ? 'Reopen' : 'Acknowledge'} ${item.title}`}
+                        className={`inline-flex items-center gap-1 text-[10px] font-medium whitespace-nowrap ${
+                          acknowledged
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-muted hover:text-ink'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        {acknowledged ? 'Reviewed' : 'Acknowledge'}
+                      </button>
+                    </div>
+                    <div className="text-xs font-medium text-ink">{item.title}</div>
+                    <p className="text-[11px] text-muted leading-relaxed">{item.description}</p>
+                    <div className="pt-0.5 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleExecuteAction(item)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                      >
+                        <span>{item.actionLabel}</span>
+                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                      {item.areaName && (
+                        <span className="text-[10px] text-muted truncate">{item.areaName}</span>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-xs font-medium text-ink">{alert.title}</div>
-                  <p className="text-[11px] text-muted leading-relaxed">{alert.description}</p>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>
@@ -335,7 +545,7 @@ export const OverviewPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setCurrentPage('inventory')}
-                  className="text-xs font-medium text-sky-400 hover:underline whitespace-nowrap"
+                  className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap"
                 >
                   Inventory
                 </button>
@@ -344,25 +554,25 @@ export const OverviewPage: React.FC = () => {
             <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-md bg-elevated/60 p-3 border border-line">
                 <div className="text-muted">Available Stock</div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-sky-400">
+                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-sky-600 dark:text-sky-400">
                   {inventoryBreakdown.available.toLocaleString()}
                 </div>
               </div>
               <div className="rounded-md bg-elevated/60 p-3 border border-line">
                 <div className="text-muted">Allocated Units</div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-indigo-400">
+                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">
                   {inventoryBreakdown.allocated.toLocaleString()}
                 </div>
               </div>
               <div className="rounded-md bg-elevated/60 p-3 border border-line">
                 <div className="text-muted">Delivered Units</div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-emerald-400">
+                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                   {inventoryBreakdown.delivered.toLocaleString()}
                 </div>
               </div>
               <div className="rounded-md bg-elevated/60 p-3 border border-line">
                 <div className="text-muted">Reserved Buffer</div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-amber-400">
+                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-amber-600 dark:text-amber-400">
                   {inventoryBreakdown.reserved.toLocaleString()}
                 </div>
               </div>

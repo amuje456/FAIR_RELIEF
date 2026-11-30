@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, FileText, Send, Sparkles } from 'lucide-react';
+import { AlertTriangle, ClipboardPlus, FileText, Send, Sparkles } from 'lucide-react';
 import { useFairRelief } from '../context/FairReliefContext';
 import { getAreaRequestSummary } from '../engine/calculations';
 import {
@@ -10,7 +10,8 @@ import {
   type AnalyzedSituationReport,
   type OperationalSummaryResponse,
 } from '../services/aiService';
-import { SectionHeader } from '../components/ui/Primitives';
+import type { SeverityLevel } from '../types/fairrelief';
+import { Modal, SectionHeader } from '../components/ui/Primitives';
 
 const SAMPLE_FIELD_REPORT = `FIELD DISPATCH REPORT — 06:45 LOCAL
 Sector: Eastern Delta & Satpura Foothills
@@ -29,19 +30,35 @@ const PRESET_QUERIES = [
 
 export const AssistantPage: React.FC = () => {
   const {
+    activeDisasterId,
     activeDisaster,
     activeDisasterAreas,
     activeDisasterRequests,
     resources,
     areaPriorities,
     reliefGaps,
+    createRequest,
+    setCurrentPage,
+    pushToast,
+    can,
   } = useFairRelief();
+
+  const canSubmitRequests = can('submit_requests');
 
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [reportText, setReportText] = useState(SAMPLE_FIELD_REPORT);
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState('');
   const [reportResult, setReportResult] = useState<AnalyzedSituationReport | null>(null);
+
+  // Draft Relief Request from Extraction modal (always human-confirmed)
+  const [draftModalOpen, setDraftModalOpen] = useState(false);
+  const [draftAreaId, setDraftAreaId] = useState('');
+  const [draftResourceId, setDraftResourceId] = useState('');
+  const [draftQty, setDraftQty] = useState(150);
+  const [draftUrgency, setDraftUrgency] = useState<SeverityLevel>('High');
+  const [draftDesc, setDraftDesc] = useState('');
+  const [draftError, setDraftError] = useState('');
 
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryError, setSummaryError] = useState('');
@@ -57,6 +74,15 @@ export const AssistantPage: React.FC = () => {
       .then((s) => setAiConfigured(s.configured))
       .catch(() => setAiConfigured(false));
   }, []);
+
+  useEffect(() => {
+    setReportResult(null);
+    setReportError('');
+    setSummaryResult(null);
+    setSummaryError('');
+    setQaHistory([]);
+    setQueryError('');
+  }, [activeDisaster?.id]);
 
   const operationalContext = useMemo(
     () => ({
@@ -126,18 +152,90 @@ export const AssistantPage: React.FC = () => {
     ]
   );
 
+  const normalizeField = (val: string | undefined) => {
+    const t = (val ?? '').trim();
+    if (!t || /not specified/i.test(t)) return 'Unknown';
+    return t;
+  };
+
   const handleAnalyzeReport = async (e: React.FormEvent) => {
     e.preventDefault();
     setReportError('');
     setReportLoading(true);
     try {
       const res = await analyzeSituationReport(reportText, operationalContext);
-      setReportResult(res.analysis);
+      setReportResult({
+        ...res.analysis,
+        disasterType: normalizeField(res.analysis.disasterType),
+        location: normalizeField(res.analysis.location),
+        estimatedAffectedPopulation: normalizeField(res.analysis.estimatedAffectedPopulation),
+      });
     } catch (err) {
       setReportError(err instanceof Error ? err.message : 'Report analysis failed.');
     } finally {
       setReportLoading(false);
     }
+  };
+
+  const openDraftRequestModal = () => {
+    if (!reportResult) return;
+    if (!activeDisasterId || activeDisasterAreas.length === 0 || resources.length === 0) {
+      pushToast({
+        type: 'warning',
+        title: 'Missing Active Disaster, Area, or Inventory',
+        description: 'Ensure at least one affected area and resource exist before drafting a request.',
+      });
+      return;
+    }
+    const matchedArea =
+      activeDisasterAreas.find((a) =>
+        reportResult.location.toLowerCase().includes(a.name.toLowerCase())
+      ) ?? activeDisasterAreas[0];
+    const shortageHint = (reportResult.resourceShortages[0] ?? '').toLowerCase();
+    const matchedRes =
+      resources.find((r) => shortageHint.includes(r.category.toLowerCase())) ?? resources[0];
+
+    setDraftAreaId(matchedArea.id);
+    setDraftResourceId(matchedRes.id);
+    setDraftQty(150);
+    setDraftUrgency(reportResult.medicalConcerns.length > 0 ? 'Critical' : 'High');
+    setDraftDesc(
+      `[Verified from Situation Report — ${reportResult.location}] Shortages: ${
+        reportResult.resourceShortages.join('; ') || 'Unknown'
+      }.`
+    );
+    setDraftError('');
+    setDraftModalOpen(true);
+  };
+
+  const handleSubmitDraftRequest = (e: React.FormEvent) => {
+    e.preventDefault();
+    const resItem = resources.find((r) => r.id === draftResourceId);
+    if (!draftAreaId || !resItem) {
+      setDraftError('Select a valid affected area and resource.');
+      return;
+    }
+    if (!Number.isFinite(draftQty) || draftQty <= 0) {
+      setDraftError('Requested quantity must be greater than zero.');
+      return;
+    }
+    const res = createRequest({
+      disasterId: activeDisasterId,
+      areaId: draftAreaId,
+      resourceId: resItem.id,
+      category: resItem.category,
+      resourceName: resItem.name,
+      requestedQuantity: Math.round(draftQty),
+      unit: resItem.unit,
+      urgency: draftUrgency,
+      description: draftDesc.trim() || 'Drafted from coordinator-verified situation report.',
+    });
+    if (!res.ok) {
+      setDraftError(res.error ?? 'Could not submit relief request.');
+      return;
+    }
+    setDraftModalOpen(false);
+    setCurrentPage('requests');
   };
 
   const handleGenerateSummary = async () => {
@@ -179,7 +277,7 @@ export const AssistantPage: React.FC = () => {
       {/* Governance & Setup Notice */}
       <div className="rounded-lg border border-line bg-surface p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs">
         <div className="flex items-start gap-2.5 text-muted">
-          <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <span className="font-medium text-ink">Human Oversight Policy: </span>
             All AI-generated insights are advisory only, visibly labeled as AI-assisted, and cannot autonomously authorize resource dispatches or alter operational stock.
@@ -189,17 +287,17 @@ export const AssistantPage: React.FC = () => {
           {aiConfigured === null ? (
             <span className="text-muted">Checking Gemini configuration...</span>
           ) : aiConfigured ? (
-            <span className="text-emerald-400">Gemini Server Connected</span>
+            <span className="text-emerald-600 dark:text-emerald-400">Gemini Server Connected</span>
           ) : (
-            <span className="text-amber-400">GEMINI_API_KEY Not Configured</span>
+            <span className="text-amber-600 dark:text-amber-400">GEMINI_API_KEY Not Configured</span>
           )}
         </div>
       </div>
 
       {aiConfigured === false && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200 space-y-1">
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200 space-y-1">
           <div className="font-semibold">AI Service Setup Notice</div>
-          <p className="text-amber-200/90 leading-relaxed">
+          <p className="text-amber-800/90 dark:text-amber-200/90 leading-relaxed">
             No server-side <code className="font-mono">GEMINI_API_KEY</code> is currently configured in environment secrets. Add your key in <strong>Settings &gt; Secrets</strong> to activate live report extraction and Q&amp;A. All deterministic allocation, gap detection, and simulator tools remain fully operational.
           </p>
         </div>
@@ -218,7 +316,7 @@ export const AssistantPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setReportText(SAMPLE_FIELD_REPORT)}
-              className="text-xs text-sky-400 hover:underline whitespace-nowrap"
+              className="text-xs text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap"
             >
               Load Sample Report
             </button>
@@ -249,32 +347,85 @@ export const AssistantPage: React.FC = () => {
           </form>
 
           {reportError && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
+            <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
               {reportError}
             </div>
           )}
 
           {reportResult && (
             <div className="space-y-3 border-t border-line pt-4 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-sky-400">
-                  AI-Assisted Extraction (Verify Before Action)
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-sky-600 dark:text-sky-400">
+                  Review & Edit Extracted Report (Human Verification Required)
                 </span>
+                {canSubmitRequests && (
+                  <button
+                    type="button"
+                    onClick={openDraftRequestModal}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-line bg-elevated px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-canvas"
+                  >
+                    <ClipboardPlus className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                    Draft Request from Extraction
+                  </button>
+                )}
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 rounded-md border border-line bg-canvas/60 p-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 rounded-md border border-line bg-canvas/60 p-3">
                 <div>
-                  <span className="text-muted">Disaster Type: </span>
-                  <span className="text-ink font-medium">{reportResult.disasterType}</span>
+                  <label htmlFor="ext-type" className="block text-[11px] text-muted mb-1">
+                    Disaster Type
+                  </label>
+                  <input
+                    id="ext-type"
+                    type="text"
+                    value={reportResult.disasterType}
+                    onChange={(e) =>
+                      setReportResult({ ...reportResult, disasterType: e.target.value })
+                    }
+                    className={`w-full rounded border bg-surface px-2 py-1 text-xs ${
+                      reportResult.disasterType === 'Unknown'
+                        ? 'border-amber-500/60 text-amber-600 dark:text-amber-400'
+                        : 'border-line text-ink'
+                    }`}
+                  />
                 </div>
                 <div>
-                  <span className="text-muted">Location: </span>
-                  <span className="text-ink font-medium">{reportResult.location}</span>
+                  <label htmlFor="ext-loc" className="block text-[11px] text-muted mb-1">
+                    Location
+                  </label>
+                  <input
+                    id="ext-loc"
+                    type="text"
+                    value={reportResult.location}
+                    onChange={(e) =>
+                      setReportResult({ ...reportResult, location: e.target.value })
+                    }
+                    className={`w-full rounded border bg-surface px-2 py-1 text-xs ${
+                      reportResult.location === 'Unknown'
+                        ? 'border-amber-500/60 text-amber-600 dark:text-amber-400'
+                        : 'border-line text-ink'
+                    }`}
+                  />
                 </div>
                 <div className="sm:col-span-2">
-                  <span className="text-muted">Estimated Affected: </span>
-                  <span className="text-ink font-medium">
-                    {reportResult.estimatedAffectedPopulation}
-                  </span>
+                  <label htmlFor="ext-pop" className="block text-[11px] text-muted mb-1">
+                    Estimated Affected Population
+                  </label>
+                  <input
+                    id="ext-pop"
+                    type="text"
+                    value={reportResult.estimatedAffectedPopulation}
+                    onChange={(e) =>
+                      setReportResult({
+                        ...reportResult,
+                        estimatedAffectedPopulation: e.target.value,
+                      })
+                    }
+                    className={`w-full rounded border bg-surface px-2 py-1 text-xs ${
+                      reportResult.estimatedAffectedPopulation === 'Unknown'
+                        ? 'border-amber-500/60 text-amber-600 dark:text-amber-400'
+                        : 'border-line text-ink'
+                    }`}
+                  />
                 </div>
               </div>
 
@@ -321,26 +472,26 @@ export const AssistantPage: React.FC = () => {
                 disabled={summaryLoading}
                 className="inline-flex items-center gap-1.5 rounded-md border border-line bg-elevated px-3.5 py-2 text-xs font-medium text-ink hover:bg-canvas disabled:opacity-50 whitespace-nowrap"
               >
-                <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+                <Sparkles className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                 {summaryLoading ? 'Generating...' : 'Generate Briefing'}
               </button>
             </div>
 
             {summaryError && (
-              <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
+              <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
                 {summaryError}
               </div>
             )}
 
             {summaryResult && (
               <div className="space-y-3 border-t border-line pt-3 text-xs">
-                <div className="font-medium text-sky-400">
+                <div className="font-medium text-sky-600 dark:text-sky-400">
                   AI-Assisted Operational Briefing (Advisory Only)
                 </div>
                 <p className="text-ink leading-relaxed">{summaryResult.executiveSummary}</p>
                 {summaryResult.emergingConcerns?.length > 0 && (
                   <div>
-                    <div className="font-medium text-amber-400">Emerging Concerns</div>
+                    <div className="font-medium text-amber-600 dark:text-amber-400">Emerging Concerns</div>
                     <ul className="mt-1 space-y-0.5 text-muted">
                       {summaryResult.emergingConcerns.map((c, idx) => (
                         <li key={idx}>· {c}</li>
@@ -401,7 +552,7 @@ export const AssistantPage: React.FC = () => {
             </form>
 
             {queryError && (
-              <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
+              <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
                 {queryError}
               </div>
             )}
@@ -414,7 +565,7 @@ export const AssistantPage: React.FC = () => {
                     className="rounded-md border border-line bg-canvas/60 p-3 space-y-1.5 text-xs"
                   >
                     <div className="font-medium text-ink">Q: {item.q}</div>
-                    <div className="text-[11px] font-medium text-sky-400">
+                    <div className="text-[11px] font-medium text-sky-600 dark:text-sky-400">
                       AI-Assisted Response (Human Verification Required)
                     </div>
                     <div className="text-muted whitespace-pre-wrap leading-relaxed">{item.a}</div>
@@ -425,6 +576,116 @@ export const AssistantPage: React.FC = () => {
           </section>
         </div>
       </div>
+
+      {/* Human-Verified Draft Request Modal */}
+      <Modal
+        open={draftModalOpen}
+        onClose={() => setDraftModalOpen(false)}
+        title="Review & Submit Relief Request"
+        subtitle="Verify extracted details before adding a Pending request to the active disaster queue."
+      >
+        <form onSubmit={handleSubmitDraftRequest} className="space-y-4">
+          {draftError && (
+            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+              {draftError}
+            </div>
+          )}
+          <div>
+            <label htmlFor="draft-area" className="block text-xs font-medium text-ink mb-1">
+              Target Affected Area *
+            </label>
+            <select
+              id="draft-area"
+              value={draftAreaId}
+              onChange={(e) => setDraftAreaId(e.target.value)}
+              className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink"
+            >
+              {activeDisasterAreas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.sectorCode})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="draft-res" className="block text-xs font-medium text-ink mb-1">
+              Resource Item *
+            </label>
+            <select
+              id="draft-res"
+              value={draftResourceId}
+              onChange={(e) => setDraftResourceId(e.target.value)}
+              className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink"
+            >
+              {resources.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.quantityAvailable.toLocaleString()} {r.unit} available)
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="draft-qty" className="block text-xs font-medium text-ink mb-1">
+                Requested Quantity *
+              </label>
+              <input
+                id="draft-qty"
+                type="number"
+                min={1}
+                required
+                value={draftQty}
+                onChange={(e) => setDraftQty(Number(e.target.value))}
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="draft-urg" className="block text-xs font-medium text-ink mb-1">
+                Urgency Level
+              </label>
+              <select
+                id="draft-urg"
+                value={draftUrgency}
+                onChange={(e) => setDraftUrgency(e.target.value as SeverityLevel)}
+                className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink"
+              >
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Moderate">Moderate</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="draft-desc" className="block text-xs font-medium text-ink mb-1">
+              Verified Field Description *
+            </label>
+            <textarea
+              id="draft-desc"
+              rows={3}
+              required
+              value={draftDesc}
+              onChange={(e) => setDraftDesc(e.target.value)}
+              className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink"
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-line pt-4">
+            <button
+              type="button"
+              onClick={() => setDraftModalOpen(false)}
+              className="rounded-md border border-line bg-elevated px-4 py-2 text-xs font-medium text-ink"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+            >
+              Submit Verified Request
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

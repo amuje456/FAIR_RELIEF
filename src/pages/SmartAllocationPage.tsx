@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
 import { useFairRelief } from '../context/FairReliefContext';
 import {
   generateAllocationRecommendations,
@@ -30,13 +30,20 @@ export const SmartAllocationPage: React.FC = () => {
     resources,
     settings,
     areaPriorities,
+    predictiveRequestMap,
     confirmAllocations,
     openAreaDetail,
+    setCurrentPage,
+    globalSearch,
     pushToast,
+    can,
   } = useFairRelief();
+
+  const canCommitAllocations = can('approve_allocations');
 
   const [activeTab, setActiveTab] = useState<'queue' | 'strategies'>('queue');
   const [recs, setRecs] = useState<AllocationRecommendation[]>([]);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [validationError, setValidationError] = useState('');
 
@@ -94,6 +101,18 @@ export const SmartAllocationPage: React.FC = () => {
       prev.map((item) => (item.key === key ? { ...item, excluded: !item.excluded } : item))
     );
   };
+
+  const visibleRecs = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return recs;
+    return recs.filter(
+      (r) =>
+        r.areaName.toLowerCase().includes(q) ||
+        r.resourceName.toLowerCase().includes(q) ||
+        r.requestId.toLowerCase().includes(q) ||
+        r.category.toLowerCase().includes(q)
+    );
+  }, [recs, globalSearch]);
 
   const activeItemsToCommit = useMemo(
     () => recs.filter((r) => !r.excluded && r.adjustedQuantity > 0),
@@ -250,28 +269,42 @@ export const SmartAllocationPage: React.FC = () => {
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset Edits
               </button>
-              <button
-                type="button"
-                onClick={handleReviewConfirm}
-                disabled={activeItemsToCommit.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-40 whitespace-nowrap"
-              >
-                <Check className="h-3.5 w-3.5" />
-                Confirm Allocation ({activeItemsToCommit.length})
-              </button>
+              {canCommitAllocations ? (
+                <button
+                  type="button"
+                  onClick={handleReviewConfirm}
+                  disabled={activeItemsToCommit.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-40 whitespace-nowrap"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Confirm Allocation ({activeItemsToCommit.length})
+                </button>
+              ) : (
+                <span className="rounded-md border border-line bg-elevated px-3 py-2 text-[11px] font-medium text-muted whitespace-nowrap">
+                  View-Only Plan (Coordinator/Admin commits)
+                </span>
+              )}
             </div>
           </div>
 
           {validationError && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-400">
+            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-600 dark:text-red-400">
               {validationError}
             </div>
           )}
 
-          {recs.length === 0 ? (
+          {visibleRecs.length === 0 ? (
             <EmptyState
-              title="No unallocated relief requests"
-              description="All eligible requests for this disaster have been fully allocated or resolved."
+              title={
+                recs.length === 0
+                  ? 'No unallocated relief requests'
+                  : 'No allocation rows match global search'
+              }
+              description={
+                recs.length === 0
+                  ? 'All eligible requests for this disaster have been fully allocated or resolved.'
+                  : 'Clear the header search query to view all pending recommendations.'
+              }
             />
           ) : (
             <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -289,87 +322,182 @@ export const SmartAllocationPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {recs.map((rec) => {
+                  {visibleRecs.map((rec) => {
                     const plannedTotal = plannedByResource.get(rec.resourceId) ?? 0;
                     const overStock = plannedTotal > rec.availableInventory;
+                    const isExpanded = expandedKey === rec.key;
+                    const prio = areaPriorities.get(rec.areaId);
+                    const pred = predictiveRequestMap.get(rec.requestId);
+                    const stockCeiling = Math.min(rec.unmetQuantity, rec.availableInventory);
+
                     return (
-                      <tr
-                        key={rec.key}
-                        className={`${
-                          rec.excluded ? 'opacity-45 bg-canvas/30' : 'hover:bg-elevated/40'
-                        }`}
-                      >
-                        <td className="px-3 py-3 align-top">
-                          <input
-                            type="checkbox"
-                            checked={!rec.excluded}
-                            onChange={() => handleToggleExclude(rec.key)}
-                            aria-label={`Include ${rec.areaName} ${rec.resourceName}`}
-                            className="h-4 w-4 rounded border-line bg-canvas accent-sky-500"
-                          />
-                        </td>
-                        <td className="px-3 py-3 align-top">
-                          <button
-                            type="button"
-                            onClick={() => openAreaDetail(rec.areaId)}
-                            className="font-medium text-ink hover:text-sky-400 text-left"
-                          >
-                            {rec.areaName}
-                          </button>
-                          <div className="mt-0.5 flex items-center gap-2">
-                            <span className="font-mono text-[11px] tabular-nums text-sky-400">
-                              {rec.priorityScore.toFixed(1)}/100
-                            </span>
-                            <StatusLabel status={rec.priorityCategory} />
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top">
-                          <div className="text-ink">{rec.resourceName}</div>
-                          <div className="text-[11px] font-mono text-muted">
-                            {rec.requestId} · {rec.category}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top text-right font-mono tabular-nums">
-                          <div className="text-ink font-medium">{rec.unmetQuantity.toLocaleString()}</div>
-                          <div className="text-[10px] text-muted">
-                            of {rec.requestedQuantity.toLocaleString()}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top text-right font-mono tabular-nums">
-                          <div className={overStock ? 'text-red-400 font-semibold' : 'text-ink'}>
-                            {rec.availableInventory.toLocaleString()}
-                          </div>
-                          <div className="text-[10px] text-muted">
-                            Planned: {plannedTotal.toLocaleString()}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top text-right font-mono tabular-nums text-sky-400">
-                          {rec.recommendedQuantity.toLocaleString()}
-                        </td>
-                        <td className="px-3 py-3 align-top text-right">
-                          <input
-                            type="number"
-                            min={0}
-                            max={Math.min(rec.unmetQuantity, rec.availableInventory)}
-                            disabled={rec.excluded}
-                            aria-label={`Adjusted allocation quantity for ${rec.areaName} ${rec.resourceName}`}
-                            value={rec.adjustedQuantity}
-                            onChange={(e) => handleQtyChange(rec.key, Number(e.target.value))}
-                            className="w-20 rounded border border-line bg-canvas px-2 py-1 text-right font-mono text-xs tabular-nums text-ink focus:border-sky-400 focus:outline-none disabled:opacity-50"
-                          />
-                        </td>
-                        <td className="px-3 py-3 align-top max-w-xs">
-                          <p className="text-[11px] text-muted leading-relaxed">{rec.reason}</p>
-                          <button
-                            type="button"
-                            onClick={() => handleAskAiExplain(rec)}
-                            className="mt-1 inline-flex items-center gap-1 text-[11px] text-indigo-400 hover:underline"
-                          >
-                            <Sparkles className="h-3 w-3" />
-                            AI Explain
-                          </button>
-                        </td>
-                      </tr>
+                      <React.Fragment key={rec.key}>
+                        <tr
+                          className={`${
+                            rec.excluded ? 'opacity-45 bg-canvas/30' : 'hover:bg-elevated/40'
+                          }`}
+                        >
+                          <td className="px-3 py-3 align-top">
+                            <input
+                              type="checkbox"
+                              checked={!rec.excluded}
+                              disabled={!canCommitAllocations}
+                              onChange={() => handleToggleExclude(rec.key)}
+                              aria-label={`Include ${rec.areaName} ${rec.resourceName}`}
+                              className="h-4 w-4 rounded border-line bg-canvas accent-sky-500 disabled:opacity-50"
+                            />
+                          </td>
+                          <td className="px-3 py-3 align-top">
+                            <button
+                              type="button"
+                              onClick={() => openAreaDetail(rec.areaId)}
+                              className="font-medium text-ink hover:text-sky-600 dark:hover:text-sky-400 text-left"
+                            >
+                              {rec.areaName}
+                            </button>
+                            <div className="mt-0.5 flex items-center gap-2">
+                              <span className="font-mono text-[11px] tabular-nums text-sky-600 dark:text-sky-400">
+                                {rec.priorityScore.toFixed(1)}/100
+                              </span>
+                              <StatusLabel status={rec.priorityCategory} />
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 align-top">
+                            <div className="text-ink">{rec.resourceName}</div>
+                            <div className="text-[11px] font-mono text-muted">
+                              {rec.requestId} · {rec.category}
+                            </div>
+                            {pred && (
+                              <div className="mt-0.5 text-[10px] font-mono text-amber-600 dark:text-amber-400 tabular-nums whitespace-nowrap">
+                                Predictive {pred.score.toFixed(1)} · {pred.recommendedDispatchWindow}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 align-top text-right font-mono tabular-nums">
+                            <div className="text-ink font-medium">{rec.unmetQuantity.toLocaleString()}</div>
+                            <div className="text-[10px] text-muted">
+                              of {rec.requestedQuantity.toLocaleString()}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 align-top text-right font-mono tabular-nums">
+                            <div className={overStock ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-ink'}>
+                              {rec.availableInventory.toLocaleString()}
+                            </div>
+                            <div className="text-[10px] text-muted">
+                              Planned: {plannedTotal.toLocaleString()}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 align-top text-right font-mono tabular-nums text-sky-600 dark:text-sky-400">
+                            {rec.recommendedQuantity.toLocaleString()}
+                          </td>
+                          <td className="px-3 py-3 align-top text-right">
+                            <input
+                              type="number"
+                              min={0}
+                              max={stockCeiling}
+                              disabled={!canCommitAllocations || rec.excluded}
+                              aria-label={`Adjusted allocation quantity for ${rec.areaName} ${rec.resourceName}`}
+                              value={rec.adjustedQuantity}
+                              onChange={(e) => handleQtyChange(rec.key, Number(e.target.value))}
+                              className="w-20 rounded border border-line bg-canvas px-2 py-1 text-right font-mono text-xs tabular-nums text-ink focus:border-sky-400 focus:outline-none disabled:opacity-50"
+                            />
+                          </td>
+                          <td className="px-3 py-3 align-top max-w-xs">
+                            <p className="text-[11px] text-muted leading-relaxed">{rec.reason}</p>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                              <button
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={() => setExpandedKey(isExpanded ? null : rec.key)}
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-600 dark:text-sky-400 hover:underline"
+                              >
+                                {isExpanded ? (
+                                  <ChevronUp className="h-3 w-3" />
+                                ) : (
+                                  <ChevronDown className="h-3 w-3" />
+                                )}
+                                Why This Recommendation?
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAskAiExplain(rec)}
+                                className="inline-flex items-center gap-1 text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
+                              >
+                                <Sparkles className="h-3 w-3" />
+                                AI Explain
+                              </button>
+                              {rec.availableInventory < rec.unmetQuantity && (
+                                <button
+                                  type="button"
+                                  onClick={() => setCurrentPage('alternatives')}
+                                  className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 hover:underline"
+                                >
+                                  Find Substitute
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr className="bg-canvas/60">
+                            <td colSpan={8} className="px-4 py-3">
+                              <div className="rounded-md border border-line bg-surface p-3.5 space-y-2.5 text-[11px]">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-semibold text-ink">
+                                    Deterministic Breakdown — {rec.areaName} ({rec.requestId})
+                                  </span>
+                                  <span className="font-mono text-muted tabular-nums">
+                                    Cap Check: min(Unmet {rec.unmetQuantity.toLocaleString()}, Avail{' '}
+                                    {rec.availableInventory.toLocaleString()}) ={' '}
+                                    {stockCeiling.toLocaleString()} {rec.unit} max
+                                  </span>
+                                </div>
+                                {prio && (
+                                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7 font-mono tabular-nums">
+                                    <div className="rounded border border-line bg-canvas px-2 py-1.5">
+                                      <div className="text-[10px] text-muted">Severity (20%)</div>
+                                      <div className="font-semibold text-ink">{prio.factors.severity.toFixed(1)}</div>
+                                    </div>
+                                    <div className="rounded border border-line bg-canvas px-2 py-1.5">
+                                      <div className="text-[10px] text-muted">Shortage (25%)</div>
+                                      <div className="font-semibold text-ink">{prio.factors.shortage.toFixed(1)}</div>
+                                    </div>
+                                    <div className="rounded border border-line bg-canvas px-2 py-1.5">
+                                      <div className="text-[10px] text-muted">Medical (20%)</div>
+                                      <div className="font-semibold text-ink">{prio.factors.medicalUrgency.toFixed(1)}</div>
+                                    </div>
+                                    <div className="rounded border border-line bg-canvas px-2 py-1.5">
+                                      <div className="text-[10px] text-muted">Population (15%)</div>
+                                      <div className="font-semibold text-ink">{prio.factors.populationImpact.toFixed(1)}</div>
+                                    </div>
+                                    <div className="rounded border border-line bg-canvas px-2 py-1.5">
+                                      <div className="text-[10px] text-muted">Vulnerab. (10%)</div>
+                                      <div className="font-semibold text-ink">{prio.factors.vulnerability.toFixed(1)}</div>
+                                    </div>
+                                    <div className="rounded border border-line bg-canvas px-2 py-1.5">
+                                      <div className="text-[10px] text-muted">Access (5%)</div>
+                                      <div className="font-semibold text-ink">{prio.factors.accessibilityDifficulty.toFixed(1)}</div>
+                                    </div>
+                                    <div className="rounded border border-line bg-canvas px-2 py-1.5">
+                                      <div className="text-[10px] text-muted">Aid Delay (5%)</div>
+                                      <div className="font-semibold text-ink">{prio.factors.assistanceDelay.toFixed(1)}</div>
+                                    </div>
+                                  </div>
+                                )}
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-muted">
+                                  <span>{prio?.explanation ?? rec.reason}</span>
+                                  {pred && (
+                                    <span className="font-mono text-sky-600 dark:text-sky-400">
+                                      Density {pred.densityPerSqKm.toLocaleString()}/km² · +24h risk{' '}
+                                      {pred.projectedScore24h.toFixed(1)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
@@ -391,7 +519,7 @@ export const SmartAllocationPage: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-ink">{res.label}</h3>
                   {res.strategy === 'fairrelief' && (
-                    <span className="text-[11px] font-medium text-sky-400">Recommended</span>
+                    <span className="text-[11px] font-medium text-sky-600 dark:text-sky-400">Recommended</span>
                   )}
                 </div>
                 <p className="text-xs text-muted leading-relaxed">{res.description}</p>
@@ -464,7 +592,9 @@ export const SmartAllocationPage: React.FC = () => {
                         <td
                           key={r.strategy}
                           className={`py-2.5 px-2 text-right font-semibold ${
-                            r.lowestAreaCoveragePct < 20 ? 'text-red-400' : 'text-emerald-400'
+                            r.lowestAreaCoveragePct < 20
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
                           {r.lowestAreaCoveragePct.toFixed(1)}%
@@ -482,7 +612,7 @@ export const SmartAllocationPage: React.FC = () => {
                     <tr>
                       <td className="py-2.5 pr-3 font-sans text-ink">Remaining Critical Gap</td>
                       {strategyResults.map((r) => (
-                        <td key={r.strategy} className="py-2.5 px-2 text-right text-amber-400">
+                        <td key={r.strategy} className="py-2.5 px-2 text-right text-amber-600 dark:text-amber-400">
                           {r.remainingCriticalGap.toLocaleString()}
                         </td>
                       ))}
@@ -525,7 +655,7 @@ export const SmartAllocationPage: React.FC = () => {
             Generating explanation from calculated priority breakdown...
           </div>
         ) : aiExplainError ? (
-          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-300">
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200">
             {aiExplainError}
           </div>
         ) : (

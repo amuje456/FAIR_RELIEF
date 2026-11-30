@@ -16,24 +16,29 @@ export function getSeverityColorClass(level: string): string {
   switch (level) {
     case 'Critical':
     case 'Rejected':
-      return 'text-red-400';
+    case 'Out of Stock':
+    case 'Critical Stock':
+      return 'text-red-600 dark:text-red-400';
     case 'High':
     case 'Partially Allocated':
     case 'Near Capacity':
-      return 'text-amber-400';
+    case 'Low Stock':
+      return 'text-amber-600 dark:text-amber-400';
     case 'Moderate':
     case 'Under Review':
     case 'In Transit':
     case 'Monitoring':
-      return 'text-sky-400';
+      return 'text-sky-600 dark:text-sky-400';
     case 'Delivered':
     case 'Approved':
     case 'Allocated':
     case 'Active':
     case 'Nominal':
     case 'Serviceable':
+    case 'Adequate':
+    case 'Reviewed':
     case 'Low':
-      return 'text-emerald-400';
+      return 'text-emerald-600 dark:text-emerald-400';
     default:
       return 'text-muted';
   }
@@ -48,9 +53,12 @@ export const StatusLabel: React.FC<{
   const renderIcon = () => {
     switch (status) {
       case 'Critical':
+      case 'Out of Stock':
+      case 'Critical Stock':
         return <AlertOctagon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
       case 'High':
       case 'Partially Allocated':
+      case 'Low Stock':
         return <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
       case 'Moderate':
       case 'Pending':
@@ -65,6 +73,10 @@ export const StatusLabel: React.FC<{
       case 'Approved':
       case 'Allocated':
       case 'Active':
+      case 'Adequate':
+      case 'Reviewed':
+      case 'Nominal':
+      case 'Serviceable':
       case 'Low':
         return <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
       default:
@@ -106,13 +118,13 @@ export const KpiCard: React.FC<{
 }> = ({ label, value, context, icon, tone = 'default', onClick }) => {
   const toneIcon =
     tone === 'critical'
-      ? 'text-red-400'
+      ? 'text-red-600 dark:text-red-400'
       : tone === 'warning'
-      ? 'text-amber-400'
+      ? 'text-amber-600 dark:text-amber-400'
       : tone === 'success'
-      ? 'text-emerald-400'
+      ? 'text-emerald-600 dark:text-emerald-400'
       : tone === 'accent'
-      ? 'text-sky-400'
+      ? 'text-sky-600 dark:text-sky-400'
       : 'text-muted';
 
   const baseClass =
@@ -222,7 +234,7 @@ export const ConfirmDialog: React.FC<{
       <div className="flex items-start gap-3 text-sm text-muted leading-relaxed">
         <ShieldAlert
           className={`mt-0.5 h-5 w-5 shrink-0 ${
-            tone === 'danger' ? 'text-red-400' : 'text-sky-400'
+            tone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-sky-600 dark:text-sky-400'
           }`}
           aria-hidden="true"
         />
@@ -281,19 +293,19 @@ export const ToastContainer: React.FC = () => {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
+      className="fixed top-16 left-4 right-4 sm:left-auto sm:w-full sm:max-w-sm z-50 flex flex-col gap-2 print:hidden"
       aria-live="polite"
     >
       {toasts.map((t) => {
         const icon =
           t.type === 'error' ? (
-            <XCircle className="h-4 w-4 text-red-400 shrink-0" />
+            <XCircle className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />
           ) : t.type === 'warning' ? (
-            <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+            <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
           ) : t.type === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           ) : (
-            <Info className="h-4 w-4 text-sky-400 shrink-0" />
+            <Info className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
           );
 
         return (

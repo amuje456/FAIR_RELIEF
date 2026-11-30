@@ -31,7 +31,11 @@ export const DisastersPage: React.FC = () => {
     updateDisaster,
     setDisasterStatus,
     setCurrentPage,
+    globalSearch,
+    can,
   } = useFairRelief();
+
+  const canManageDisasters = can('manage_disasters');
 
   const [viewMode, setViewMode] = useState<'list' | 'card'>('list');
   const [search, setSearch] = useState('');
@@ -110,7 +114,8 @@ export const DisastersPage: React.FC = () => {
   };
 
   const enrichedDisasters = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const localQ = search.trim().toLowerCase();
+    const globalQ = globalSearch.trim().toLowerCase();
     const sevRank: Record<SeverityLevel, number> = {
       Critical: 4,
       High: 3,
@@ -127,12 +132,12 @@ export const DisastersPage: React.FC = () => {
       .filter(({ disaster }) => {
         if (statusFilter !== 'All' && disaster.status !== statusFilter) return false;
         if (typeFilter !== 'All' && disaster.type !== typeFilter) return false;
-        if (
-          q &&
-          !disaster.name.toLowerCase().includes(q) &&
-          !disaster.location.toLowerCase().includes(q) &&
-          !disaster.id.toLowerCase().includes(q)
-        ) {
+        const matches = (term: string) =>
+          !term ||
+          disaster.name.toLowerCase().includes(term) ||
+          disaster.location.toLowerCase().includes(term) ||
+          disaster.id.toLowerCase().includes(term);
+        if (!matches(localQ) || !matches(globalQ)) {
           return false;
         }
         return true;
@@ -148,7 +153,7 @@ export const DisastersPage: React.FC = () => {
           new Date(b.disaster.startedAt).getTime() - new Date(a.disaster.startedAt).getTime()
         );
       });
-  }, [disasters, areas, search, statusFilter, typeFilter, sortBy]);
+  }, [disasters, areas, search, globalSearch, statusFilter, typeFilter, sortBy]);
 
   return (
     <div className="space-y-6">
@@ -156,14 +161,20 @@ export const DisastersPage: React.FC = () => {
         title="Disaster Operations"
         subtitle="Manage active emergencies, switch operational context, and register new response incidents."
         actions={
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 whitespace-nowrap"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Create Disaster
-          </button>
+          canManageDisasters ? (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Create Disaster
+            </button>
+          ) : (
+            <span className="rounded-md border border-line bg-elevated px-3 py-1.5 text-[11px] font-medium text-muted">
+              Read-Only Access
+            </span>
+          )
         }
       />
 
@@ -251,9 +262,13 @@ export const DisastersPage: React.FC = () => {
       {enrichedDisasters.length === 0 ? (
         <EmptyState
           title="No matching disasters"
-          description="Adjust your filters or register a new disaster operation to begin tracking affected areas."
-          actionLabel="Create Disaster"
-          onAction={openCreateModal}
+          description={
+            canManageDisasters
+              ? 'Adjust your filters or register a new disaster operation to begin tracking affected areas.'
+              : 'No disaster operations match your filter, and your current role has read-only access.'
+          }
+          actionLabel={canManageDisasters ? 'Create Disaster' : undefined}
+          onAction={canManageDisasters ? openCreateModal : undefined}
         />
       ) : viewMode === 'list' ? (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -280,7 +295,7 @@ export const DisastersPage: React.FC = () => {
                       <div className="font-medium text-ink">
                         {disaster.name}
                         {isSelected && (
-                          <span className="ml-2 text-[11px] font-normal text-sky-400">
+                          <span className="ml-2 text-[11px] font-normal text-sky-600 dark:text-sky-400">
                             (Selected Context)
                           </span>
                         )}
@@ -309,34 +324,38 @@ export const DisastersPage: React.FC = () => {
                               setActiveDisasterId(disaster.id);
                               setCurrentPage('overview');
                             }}
-                            className="text-sky-400 hover:underline whitespace-nowrap"
+                            className="text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap"
                           >
                             Select
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(disaster)}
-                          className="text-ink hover:text-sky-400 whitespace-nowrap"
-                        >
-                          Edit
-                        </button>
-                        {disaster.status !== 'Closed' ? (
-                          <button
-                            type="button"
-                            onClick={() => setDisasterStatus(disaster.id, 'Closed')}
-                            className="text-muted hover:text-red-400 whitespace-nowrap"
-                          >
-                            Close
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setDisasterStatus(disaster.id, 'Active')}
-                            className="text-emerald-400 hover:underline whitespace-nowrap"
-                          >
-                            Reopen
-                          </button>
+                        {canManageDisasters && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(disaster)}
+                              className="text-ink hover:text-sky-600 dark:hover:text-sky-400 whitespace-nowrap"
+                            >
+                              Edit
+                            </button>
+                            {disaster.status !== 'Closed' ? (
+                              <button
+                                type="button"
+                                onClick={() => setDisasterStatus(disaster.id, 'Closed')}
+                                className="text-muted hover:text-red-600 dark:hover:text-red-400 whitespace-nowrap"
+                              >
+                                Close
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setDisasterStatus(disaster.id, 'Active')}
+                                className="text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap"
+                              >
+                                Reopen
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>
@@ -396,20 +415,43 @@ export const DisastersPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center justify-between border-t border-line pt-3 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(disaster)}
-                    className="font-medium text-muted hover:text-ink"
-                  >
-                    Edit Details
-                  </button>
+                  <div className="flex items-center gap-3">
+                    {canManageDisasters && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(disaster)}
+                          className="font-medium text-muted hover:text-ink"
+                        >
+                          Edit Details
+                        </button>
+                        {disaster.status !== 'Closed' ? (
+                          <button
+                            type="button"
+                            onClick={() => setDisasterStatus(disaster.id, 'Closed')}
+                            className="font-medium text-muted hover:text-red-600 dark:hover:text-red-400"
+                          >
+                            Close
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setDisasterStatus(disaster.id, 'Active')}
+                            className="font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                          >
+                            Reopen
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setActiveDisasterId(disaster.id);
                       setCurrentPage('overview');
                     }}
-                    className="font-medium text-sky-400 hover:underline"
+                    className="font-medium text-sky-600 dark:text-sky-400 hover:underline"
                   >
                     {isSelected ? 'Active Context' : 'Set Active Context'}
                   </button>
@@ -428,7 +470,7 @@ export const DisastersPage: React.FC = () => {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
               {formError}
             </div>
           )}
